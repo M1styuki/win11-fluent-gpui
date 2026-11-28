@@ -137,7 +137,8 @@ pub fn sync_theme(window: Option<&mut Window>, light: bool, has_mica: bool, cx: 
             theme.colors.border = a(0x00000016);
             theme.colors.input = a(0x00000024);
 
-            // Apps may override primary*, slider_bar, progress_bar, and ring for brand color.
+            // Reference default uses #ffffff foreground for #0067c0 accent; high-luminance brand
+            // accents (e.g. bright yellow/cyan) must pair a contrasting primary_foreground (>= 4.5:1).
             theme.colors.primary = c(0x0067c0);
             theme.colors.primary_hover = c(0x005fb8);
             theme.colors.primary_active = c(0x0053a1);
@@ -206,7 +207,8 @@ pub fn sync_theme(window: Option<&mut Window>, light: bool, has_mica: bool, cx: 
             theme.colors.border = a(0xffffff16);
             theme.colors.input = a(0xffffff26);
 
-            // Apps may override primary*, slider_bar, progress_bar, and ring for brand color.
+            // Reference default uses #ffffff foreground for #2892e8 accent; high-luminance brand
+            // accents (e.g. bright yellow/cyan) must pair a contrasting primary_foreground (>= 4.5:1).
             theme.colors.primary = c(0x2892e8);
             theme.colors.primary_hover = c(0x3ba0f2);
             theme.colors.primary_active = c(0x1678cc);

@@ -7,8 +7,7 @@ use gpui_kit::component::{
 };
 use gpui_kit::{
     App, Context, ElementId, Entity, FocusHandle, InteractiveElement as _, MouseButton,
-    ParentElement as _, Stateful, StatefulInteractiveElement as _, Styled as _, Window, div, px,
-    rems,
+    ParentElement as _, Stateful, Styled as _, Window, div, px, rems,
 };
 use std::{cell::Cell, rc::Rc, time::Duration};
 
@@ -172,7 +171,7 @@ pub fn number_stepper<T: 'static>(
                 let held_repeat = held_down.clone();
                 let step_repeat = step.clone();
                 let clock = app_clock.clone();
-                cx.spawn(async move |_, _| {
+                cx.spawn(async move |_cx| {
                     clock.timer(Duration::from_millis(500)).await;
                     while held_repeat.get() == press {
                         step_repeat(delta);

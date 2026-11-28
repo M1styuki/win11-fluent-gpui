@@ -109,7 +109,8 @@ gpui-kit = { version = "0.11", default-features = false, features = ["component"
 
 ### 3.3 强调色与危险色约束
 
-- 业务应用允许自定义 `primary`、`primary_hover`、`primary_active`、`slider_bar`、`progress_bar`、`ring` 为品牌主色，但深浅模式必须分开校对对比度，`primary_foreground` 必须使用 `#ffffff`。
+- 业务应用允许自定义 `primary`、`primary_hover`、`primary_active`、`slider_bar`、`progress_bar`、`ring` 为品牌主色，深浅模式必须分开校对对比度。
+- 参考主题默认在蓝系强调色下使用 `primary_foreground = #ffffff`；当自定义高明度品牌强调色（例如亮黄、浅青）时，**必须**按 WCAG AA 标准（正文对比度 `>= 4.5:1`）配套选择深色（如 `#1a1a1a`）或浅色（`#ffffff`）的 `primary_foreground` / `button_primary_foreground`，禁止强行保留不可读的白字，并保持正文（`foreground`）、辅助说明（`muted_foreground`）与禁用态（`0.45`）的清晰三档对比层级。
 - 危险色固定在红系（深色 `#d13438` / `#be2b2f` / `#a52226`，浅色 `#c42b1c` / `#b02315` / `#9a1d11`），前景 `#ffffff`。
 
 ---
@@ -166,8 +167,8 @@ linear_gradient(
 1. **三层绘制顺序（强制）**：所有带轮廓高光的控件必须拆层按固定顺序挂入子树，禁止把 `pointer_feedback` 放在 `ring_highlight` 之后导致悬停底色覆盖边缘光：
    1) `contour_fill(fill, radius)`（背景底色）
    2) `pointer_feedback(...)`（悬停/按下反馈；禁用态或菜单展开态跳过）
-   3) `ring_highlight(ring, radius)`（`HighlightRing` 1px 整圈高光）
-   4) `focus_ring_layer(...)`（仅获焦/编辑/展开态渲染 `cx.theme().ring` 焦点描边）
+   3) `ring_highlight(ring, radius)`（`HighlightRing` **`0.65px`** 常态整圈高光，CAD 内缩 `-0.325px`）
+   4) `focus_ring_layer(...)`（仅获焦/编辑/展开态渲染 **`1.0px`** `cx.theme().ring` 焦点描边，CAD 内缩 `-0.5px`）
    5) 前景内容（文本、无框输入组件、箭头图标）
 2. **模块化目录**：通用原语必须按职责拆分于 `controls/` 子模块（`mod.rs`、`card.rs`、`button.rs`、`switch.rs`、`slider.rs`、`dropdown.rs`、`fields.rs`、`stepper.rs`），禁止长期堆叠于单一千行 `controls.rs` 文件中，亦禁止保留无调用的 `#[allow(dead_code)]` 遗留包装函数。
 
@@ -191,11 +192,14 @@ linear_gradient(
   - `i + 1 == count && count > 1`：仅 `bottom_left / bottom_right = radius`，顶角为 `px(0.)`（连续曲率填色、悬停层及阴影外框 `.rounded_b(radius)` 保持一致）。
   - `0 < i < count - 1`：四角均为 `px(0.)`，无阴影圆角修饰。
 
-### 5.3 标准设置行（`setting_row`）
+### 5.3 标准设置行（`setting_row`）与窄窗口重排顺序
 
-- **尺寸**：`.flex_wrap().w_full().min_h(px(56.)).px_4().py_3().items_center().gap_x_4().gap_y_1()`（含双行副标题的行**应当**使用 `.py_2p5()`）。
-- **栏位**：左侧标签区 `div().flex_1().min_w(px(96.))`；右侧控件区 `h_flex().ml_auto().flex_shrink_0().justify_end()`。
+- **尺寸与栏位**：`.flex_wrap().w_full().min_h(px(56.)).px_4().py_3().items_center().gap_x_4().gap_y_1()`（含双行副标题的行**应当**使用 `.py_2p5()`）；左侧标签区 `div().flex_1().min_w(px(96.))`，右侧控件区 `h_flex().ml_auto().flex_shrink_0().justify_end()`。
 - **单列页最大宽度**：独立设置列表容器**应当**限制宽度为 `.max_w(rems(56.))`（`896px`）。
+- **窄窗口响应式让位顺序**：
+  1. **标准桌面宽度（`>= 680px`）**：侧边栏保持 `148px`，设置行保持左右双栏，同组 `card_rows` 内所有行右侧控件右边缘严格对齐。
+  2. **一级收折（`< 680px`）**：优先收折左侧导航栏至 `56px` 图标栏，继续保留设置行左右双栏布局。
+  3. **二级重排（侧栏已收折后仍不足以同排容纳标签最小宽 `96px` + `gap_x_4` + 控件宽）**：面向窄面板时，**应当**将整组卡片行统一切换为**上下堆叠布局**（标签独占上方整行，控件置左或铺满下方并保留完整可用宽度，避免同一卡片组内部分行左右、部分行上下混排）；若常规桌面窗口已通过最小窗口宽兜底（如 `>= 540px`），亦允许采用单行 `.flex_wrap()` 或标签文本截断兜底。当下拉选择器随窄面板收窄时，触发器与弹出菜单继续共用同一宽度，最小值安全夹限为 `min = 84.0_f32.min(max)`（`max < 84.` 不崩溃），超长选项文本截断并自动提供全文 Tooltip。
 
 ### 5.4 整行钻取入口（`navigation_row`）
 
@@ -241,15 +245,19 @@ linear_gradient(
 
 - **尺寸与结构**：
   - 触发器：高 `h_8()`（`32px`）、内边距 `px_2p5()`、元素间距 `gap_2()`、圆角 `cx.theme().radius`（`5px`）；严格按 `4.4` 节三层顺序构建（`contour_fill` -> `pointer_feedback` -> `ring_highlight` -> `focus_ring_layer`）。静态宽度 `TRIGGER_LABEL_INSET = 56.`；触发器与菜单最小宽均夹限为 `>= 84.`。
-  - 宽度计算（`resolve_select_widths`）：
+  - 宽度计算（`resolve_equal_select_width`）：
     - CJK 字符保底单字宽 `14.5px`，整串测宽乘以安全系数 `1.06`。
-    - 全局采用严格等宽策略（`SelectWidth::Fit(max)`，禁止使用 `FitSelected` 造成触发器窄于菜单）：`(w, w)`，其中 `w = (widest_option + TRIGGER_LABEL_INSET).clamp(84., max)`。
+    - 全局采用严格等宽策略（`SelectWidth::Fit(max)`，禁止使用 `FitSelected` 造成触发器窄于菜单）：`(w, w)`，其中 `min = 84.0_f32.min(max)`、`w = (widest_option + TRIGGER_LABEL_INSET).clamp(min, max)`（防止窄面板 `max < 84.` 时 `clamp` panic）。
   - 指示箭头：`animated_chevron`（`size(px(14.))`，线宽 `1.35px`），展开时旋转 `180°`。
   - 弹出菜单：高受视口空间与最大 `300px`（或 `rems(21.)`）双重限制；容器采用 `.rounded(cx.theme().radius_lg).contour(Some(popover), Some(border), popup_radius).shadow_md()`；四周内边距固定 `5px`（`MENU_PADDING = 5.`），选项行高 `28px ~ 30px`、行间 `3px`、距触发器间隙 `4px ~ 7px`、选项高亮圆角必须通过 `offset_radius(popup_radius, 5.)`（约 `5.56px`）计算以保证与外框 `10px` 连续曲率严格等距。
-- **状态表**：
+- **状态表与组合规则（互斥单层底色）**：
   - 触发器底色与高光同 `6.1`；可点击项数量为 `0` 时整控件 `opacity(0.45)` 且禁止展开。
   - 展开态触发器停用 `pointer_feedback`，并在 `150ms` 内通过 `focus_ring_layer` 绘制 `1px` `cx.theme().ring` 边框；关闭时同步淡出。
-  - 菜单选项悬停底色 `accent.opacity(0.65)`，按下或选中态 `accent`，已选图标用 `primary`。
+  - **选项行三维状态严格分离**：
+    1. **已选中（Selected）**：仅由固定在每行最右侧 `14×14px` 占位槽中的 `primary` 勾选图标表达（未选中行仍保留等宽占位，禁止导致文本跳动）。
+    2. **当前指向（Hover / Active）**：鼠标 `.on_hover` 与键盘方向键共用同一个当前指向索引 `active_index`；命中该行时仅绘制**单层**连续曲率 `contour_fill(accent, option_radius)`（禁止在底色之上再叠加第二层 `pointer_feedback` 造成亮度翻倍）；非指向行挂载 `pointer_feedback(..., accent.opacity(0.65), accent, option_radius)`。
+    3. **键盘焦点（Keyboard Focus）**：仅在键盘展开或使用 `Up`/`Down` 移动且鼠标尚未接管时，于指向行叠加 `1.0px` `focus_ring_layer(cx.theme().ring, option_radius)`，使键盘焦点与鼠标悬停明确可辨。
+    - 如此「选中 ✓」与「当前指向/悬停」可干净共存而绝不拥挤。
 - **交互与约束**：自动比较上下可视空间决定向上或向下展开，应用 `.snap_to_window()`；键盘焦点下支持 `Space` / `Enter` / `Up` / `Down` 展开、方向键移动高亮、`Enter` / `Space` 确认、`Esc` / `Tab` / 区域外点击关闭；标签超宽截断时自动补充全文 Tooltip。
 
 ### 6.3 开关（`win11_switch`）

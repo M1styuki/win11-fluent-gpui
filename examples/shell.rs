@@ -2,16 +2,16 @@ use super::dropdown::chevron_right;
 use super::motion::{pointer_feedback, smooth_spring};
 use super::shape::{ContinuousCorners as _, paint_fill};
 use gpui_kit::component::{
-    ActiveTheme as _, Root, Sizable as _,
+    ActiveTheme as _, Icon, Root,
     button::{Button, ButtonCustomVariant, ButtonRounded, ButtonVariants as _},
     h_flex, v_flex,
 };
 use gpui_kit::{
-    Animation, AnimationExt as _, AnyElement, App, Bounds, Context, Div, ElementId, FontWeight,
-    InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Pixels, Render, Role,
-    SharedString, StatefulInteractiveElement as _, Styled as _, TitlebarOptions, Window,
-    WindowBackgroundAppearance, WindowBounds, WindowDecorations, WindowOptions, WindowControlArea,
-    canvas, div, ease_out_quint, point, prelude::FluentBuilder as _, px, relative, rems, size,
+    Animation, AnimationExt as _, AnyElement, App, AppContext as _, Bounds, Context, Div, ElementId,
+    FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Pixels,
+    Render, Role, SharedString, StatefulInteractiveElement as _, Styled as _, TitlebarOptions,
+    Window, WindowBackgroundAppearance, WindowBounds, WindowControlArea, WindowDecorations,
+    WindowOptions, canvas, div, ease_out_quint, point, prelude::FluentBuilder as _, px, rems, size,
 };
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::time::Duration;
@@ -91,8 +91,8 @@ pub fn open_win11_window<V: Render>(
 pub fn titlebar(
     title: &'static str,
     trailing: Option<AnyElement>,
-    minimize_icon: AnyElement,
-    close_icon: AnyElement,
+    minimize_icon: impl Into<Icon>,
+    close_icon: impl Into<Icon>,
     on_minimize: impl Fn(&mut App) + 'static,
     on_close: impl Fn(&mut App) + 'static,
     cx: &App,
@@ -171,7 +171,7 @@ pub fn sidebar_nav(
     pill_id: &'static str,
     items: impl IntoIterator<Item = AnyElement>,
     cx: &App,
-) -> Div {
+) -> impl IntoElement {
     let nav_w = sidebar_width(viewport_width);
     let pill_color = cx.theme().sidebar_accent;
     let pill_radius = f32::from(cx.theme().radius);

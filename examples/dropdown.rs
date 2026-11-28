@@ -6,7 +6,7 @@ use gpui_kit::{
     Animation, AnimationExt as _, AnyElement, App, Bounds, ElementId, Hsla,
     InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, ParentElement as _, PathBuilder,
     Pixels, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
-    anchored, canvas, deferred, div, ease_out_quint, point, prelude::FluentBuilder as _, px, rems,
+    anchored, canvas, deferred, div, ease_out_quint, point, prelude::FluentBuilder as _, px,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -93,14 +93,16 @@ pub fn check_mark(color: Hsla) -> impl IntoElement {
 }
 
 /// Estimates text width with CJK fallback (`14.5px` per non-ASCII char × `1.06` safety margin)
-/// and returns strictly equal trigger & menu width (`>= 84px`).
+/// and returns strictly equal trigger & menu width. Safely handles `max_width < 84.` without panic.
 pub fn resolve_equal_select_width(widest_label: &str, max_width: f32) -> f32 {
     let raw: f32 = widest_label
         .chars()
         .map(|c| if c.is_ascii() { 7.8 } else { 14.5 })
         .sum();
     let est = raw * 1.06;
-    (est + TRIGGER_LABEL_INSET).clamp(84., max_width)
+    let max = max_width.max(1.);
+    let min = 84.0_f32.min(max);
+    (est + TRIGGER_LABEL_INSET).clamp(min, max)
 }
 
 pub fn popup_space(
@@ -122,7 +124,8 @@ pub fn popup_space(
 
 #[derive(Default, Clone)]
 pub struct Dropdowns {
-    opened: Rc<Cell<Option<(&'static str, usize)>>>,
+    /// `(active_dropdown_id, active_index, keyboard_focus)`
+    opened: Rc<Cell<Option<(&'static str, usize, bool)>>>,
     bounds: Rc<RefCell<HashMap<&'static str, Bounds<Pixels>>>>,
     scroll: ScrollHandle,
 }
@@ -141,7 +144,7 @@ impl Dropdowns {
     ) -> AnyElement {
         let count = options.len();
         let can_open = count > 0;
-        let open = self.opened.get().filter(|(active, _)| *active == id && can_open);
+        let open = self.opened.get().filter(|(active, _, _)| *active == id && can_open);
         let is_open = open.is_some();
 
         let radius = f32::from(cx.theme().radius);
@@ -225,7 +228,7 @@ impl Dropdowns {
                     state.set(None);
                 } else {
                     let initial = selected.unwrap_or(0).min(count - 1);
-                    state.set(Some((id, initial)));
+                    state.set(Some((id, initial, false)));
                     toggle_scroll.set_offset(point(px(0.), px(0.)));
                 }
                 window.refresh();
@@ -234,29 +237,28 @@ impl Dropdowns {
                 if !can_open {
                     return;
                 }
-                let active = key_state.get().filter(|(k, _)| *k == id);
+                let active = key_state.get().filter(|(k, _, _)| *k == id);
                 match (active, ev.keystroke.key.as_str()) {
                     (None, "enter" | "space" | "up" | "down") => {
                         let initial = selected.unwrap_or(0).min(count - 1);
-                        key_state.set(Some((id, initial)));
+                        key_state.set(Some((id, initial, true)));
                         key_scroll.set_offset(point(px(0.), px(0.)));
                     }
-                    (Some((_, idx)), "escape" | "tab") => {
-                        let _ = idx;
+                    (Some(_), "escape" | "tab") => {
                         key_state.set(None);
                     }
-                    (Some((_, idx)), "enter" | "space") => {
+                    (Some((_, idx, _)), "enter" | "space") => {
                         key_state.set(None);
                         key_select(idx, cx);
                     }
-                    (Some((_, idx)), "down") => {
+                    (Some((_, idx, _)), "down") => {
                         let next = (idx + 1).min(count - 1);
-                        key_state.set(Some((id, next)));
+                        key_state.set(Some((id, next, true)));
                         key_scroll.scroll_to_item(next);
                     }
-                    (Some((_, idx)), "up") => {
+                    (Some((_, idx, _)), "up") => {
                         let next = idx.saturating_sub(1);
-                        key_state.set(Some((id, next)));
+                        key_state.set(Some((id, next, true)));
                         key_scroll.scroll_to_item(next);
                     }
                     _ => return,
@@ -265,7 +267,7 @@ impl Dropdowns {
                 window.refresh();
             });
 
-        if let Some((_, highlight)) = open
+        if let Some((_, active_idx, keyboard_focus)) = open
             && let Some(trigger_bounds) = self.bounds.borrow().get(id).copied()
         {
             let (above, max_height) = popup_space(trigger_bounds, window.viewport_size().height, count);
@@ -276,14 +278,22 @@ impl Dropdowns {
             };
             let accent = cx.theme().accent;
             let primary = cx.theme().primary;
+            let focus_ring = cx.theme().ring;
             let option_radius = offset_radius(popup_radius, MENU_PADDING);
             let state = self.opened.clone();
 
             let rows = options.iter().enumerate().map(|(i, label)| {
                 let select = select.clone();
                 let state = state.clone();
-                let active = i == highlight || Some(i) == selected;
-                let row = h_flex()
+                let hover_state = state.clone();
+                let is_selected = Some(i) == selected;
+                let is_pointed = i == active_idx;
+                let is_kbd_focused = is_pointed && keyboard_focus;
+
+                // Single background fill per row: active row paints one continuous-curvature
+                // fill (`accent`), inactive rows use `pointer_feedback`. Selected checkmark stays
+                // in its fixed right-hand slot so hover/active never collides with selection.
+                let base = h_flex()
                     .id(("option", i))
                     .relative()
                     .h(px(ITEM_HEIGHT))
@@ -291,16 +301,49 @@ impl Dropdowns {
                     .px_2()
                     .gap_2()
                     .flex_shrink_0()
-                    .items_center()
-                    .when(active, |d| d.contour(Some(accent), None, option_radius));
+                    .items_center();
 
-                pointer_feedback(
-                    (ElementId::from(id), SharedString::from(format!("opt-{i}"))),
-                    row,
-                    accent.opacity(0.65),
-                    accent,
-                    option_radius,
-                )
+                let row = if is_pointed {
+                    base.contour_fill(accent, option_radius)
+                } else {
+                    pointer_feedback(
+                        (ElementId::from(id), SharedString::from(format!("opt-{i}"))),
+                        base,
+                        accent.opacity(0.65),
+                        accent,
+                        option_radius,
+                    )
+                };
+
+                let est_text_w: f32 = label
+                    .chars()
+                    .map(|c| if c.is_ascii() { 7.8 } else { 14.5 })
+                    .sum::<f32>()
+                    * 1.06;
+                let clipped = est_text_w + TRIGGER_LABEL_INSET > width;
+                let tip_label: SharedString = label.clone().into();
+
+                row.when(is_kbd_focused, |d| {
+                    d.child(focus_ring_layer(
+                        (ElementId::from(id), SharedString::from(format!("opt-kbd-{i}"))),
+                        true,
+                        focus_ring,
+                        option_radius,
+                        Duration::from_millis(90),
+                    ))
+                })
+                .on_hover(move |hovered, window, _| {
+                    if *hovered && hover_state.get() != Some((id, i, false)) {
+                        hover_state.set(Some((id, i, false)));
+                        window.refresh();
+                    }
+                })
+                .when(clipped, |d| {
+                    d.tooltip(move |window, cx| {
+                        gpui_kit::component::tooltip::Tooltip::new(tip_label.clone())
+                            .build(window, cx)
+                    })
+                })
                 .child(
                     div()
                         .flex_1()
@@ -310,7 +353,14 @@ impl Dropdowns {
                         .text_color(cx.theme().popover_foreground)
                         .child(label.clone()),
                 )
-                .when(Some(i) == selected, |d| d.child(check_mark(primary)))
+                .child(
+                    h_flex()
+                        .size(px(14.))
+                        .flex_shrink_0()
+                        .justify_center()
+                        .items_center()
+                        .when(is_selected, |d| d.child(check_mark(primary))),
+                )
                 .on_click(move |_, window, cx| {
                     cx.stop_propagation();
                     state.set(None);
