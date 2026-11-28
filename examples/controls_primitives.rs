@@ -222,8 +222,10 @@ pub fn win11_switch(
     let state_id = ElementId::NamedChild(id.clone().into(), "__win11-switch-state".into());
     let hover_id = id.clone();
     let press_id = id.clone();
+    let stretch_id = id.clone();
     let slide_id = id.clone();
     let on_id = id.clone();
+    let en_id = id.clone();
     let slot = Rc::new(RefCell::new(None::<Entity<SwitchPointerState>>));
     let hovered = slot.clone();
     let pressed = slot.clone();
@@ -270,14 +272,21 @@ pub fn win11_switch(
                     *slot.borrow_mut() = Some(state.clone());
                     let s = *state.read(cx);
                     let hover = smooth_value(
-                        (hover_id.clone(), "sw-hover"),
+                        (hover_id.clone(), "hover"),
                         if enabled && s.hovered { 1. } else { 0. },
-                        Duration::from_millis(120),
+                        Duration::from_millis(100),
                         window,
                         cx,
                     );
                     let press = smooth_value(
-                        (press_id.clone(), "sw-press"),
+                        (press_id.clone(), "press"),
+                        if enabled && s.pressed { 1. } else { 0. },
+                        Duration::from_millis(75),
+                        window,
+                        cx,
+                    );
+                    let stretch = smooth_value(
+                        (stretch_id.clone(), "sw-stretch"),
                         if enabled && s.pressed { 1. } else { 0. },
                         Duration::from_millis(90),
                         window,
@@ -296,9 +305,16 @@ pub fn win11_switch(
                         window,
                         cx,
                     );
-                    (hover, press, slide.clamp(0., 1.), on_mix)
+                    let en_alpha = smooth_value(
+                        (en_id.clone(), "sw-en"),
+                        if enabled { 1. } else { 0.45 },
+                        Duration::from_millis(120),
+                        window,
+                        cx,
+                    );
+                    (hover, press, stretch, slide.clamp(0., 1.), on_mix, en_alpha)
                 },
-                move |bounds, (hover, press, slide, on_mix), window, _| {
+                move |bounds, (hover, press, stretch, slide, on_mix, en_alpha), window, _| {
                     let radius = f32::from(bounds.size.height) / 2.;
                     let off_bg = transparent
                         .blend(off_fill_hover.opacity(hover))
@@ -312,16 +328,22 @@ pub fn win11_switch(
                     window.paint_quad(quad(
                         bounds,
                         px(radius),
-                        track_bg,
+                        track_bg.opacity(track_bg.a * en_alpha),
                         px(1.1),
-                        track_border,
+                        track_border.opacity(track_border.a * en_alpha),
                         BorderStyle::Solid,
                     ));
 
                     let thumb_d = 12.;
+                    let thumb_w = thumb_d + 3. * stretch;
                     let pad = (f32::from(bounds.size.height) - thumb_d) / 2.;
                     let travel = (f32::from(bounds.size.width) - 2. * pad - thumb_d).max(0.);
-                    let thumb_x = f32::from(bounds.origin.x) + pad + travel * slide;
+                    let base_x = f32::from(bounds.origin.x) + pad + travel * slide;
+                    let thumb_x = if on {
+                        base_x - (thumb_w - thumb_d) * slide
+                    } else {
+                        base_x
+                    };
                     let thumb_y = f32::from(bounds.origin.y) + pad;
                     let thumb_color = off_thumb
                         .blend(off_thumb_hover.opacity(hover))
@@ -330,9 +352,9 @@ pub fn win11_switch(
                         fill(
                             Bounds::new(
                                 point(px(thumb_x), px(thumb_y)),
-                                size(px(thumb_d), px(thumb_d)),
+                                size(px(thumb_w), px(thumb_d)),
                             ),
-                            thumb_color,
+                            thumb_color.opacity(thumb_color.a * en_alpha),
                         )
                         .corner_radii(px(thumb_d / 2.)),
                     );
@@ -369,8 +391,6 @@ pub fn win11_switch(
                     on_toggle_key(cx);
                 }
             });
-    } else {
-        switch = switch.opacity(0.45);
     }
     switch
 }
@@ -443,6 +463,12 @@ pub fn navigation_row(
     }))
 }
 
+#[derive(Default, Clone, Copy)]
+struct SliderState {
+    hovered: bool,
+    dragging: bool,
+}
+
 pub fn win11_slider(
     id: &'static str,
     value: i32,
@@ -451,7 +477,7 @@ pub fn win11_slider(
     step: i32,
     cx: &App,
     on_change: impl Fn(i32, &mut App) + 'static,
-) -> Div {
+) -> Stateful<Div> {
     const THUMB_RADIUS: f32 = 8.;
     const TRACK_INSET: f32 = 10.;
     const SLIDER_HEIGHT: f32 = 28.;
@@ -470,7 +496,8 @@ pub fn win11_slider(
 
     let slot = Rc::new(Cell::new(None::<Bounds<Pixels>>));
     let geometry = slot.clone();
-    let drag_slot = Rc::new(RefCell::new(None::<Entity<bool>>));
+    let drag_slot = Rc::new(RefCell::new(None::<Entity<SliderState>>));
+    let hover_slot = drag_slot.clone();
     let down_drag = drag_slot.clone();
     let slider_bar = cx.theme().slider_bar;
     let slider_track = slider_bar.opacity(0.22);
@@ -481,20 +508,43 @@ pub fn win11_slider(
     let drag_change = on_change.clone();
     let key_change = on_change;
 
-    let state_id = ElementId::NamedChild(ElementId::from(id).into(), "__slider-drag".into());
+    let state_id = ElementId::NamedChild(ElementId::from(id).into(), "__slider-state".into());
     let track = canvas(
-        move |_, window, cx| window.use_keyed_state(state_id.clone(), cx, |_, _| false),
-        move |bounds, dragging, window, _| {
-            geometry.set(Some(bounds));
-            *drag_slot.borrow_mut() = Some(dragging.clone());
-            let ratio = if max > min {
+        move |_, window, cx| {
+            let state =
+                window.use_keyed_state(state_id.clone(), cx, |_, _| SliderState::default());
+            let s = *state.read(cx);
+            let target_ratio = if max > min {
                 ((value as f64 - min as f64) / (max as f64 - min as f64)).clamp(0., 1.) as f32
             } else {
                 0.
             };
+            let pos = smooth_value(
+                (ElementId::from(id), "sl-pos"),
+                target_ratio,
+                if s.dragging {
+                    Duration::ZERO
+                } else {
+                    Duration::from_millis(110)
+                },
+                window,
+                cx,
+            );
+            let core_t = smooth_value(
+                (ElementId::from(id), "sl-core"),
+                if s.hovered || s.dragging { 1. } else { 0. },
+                Duration::from_millis(110),
+                window,
+                cx,
+            );
+            (state, pos, core_t)
+        },
+        move |bounds, (state, ratio, core_t), window, _| {
+            geometry.set(Some(bounds));
+            *drag_slot.borrow_mut() = Some(state.clone());
             let inset = px(TRACK_INSET);
-            let outer_r = px(THUMB_RADIUS);
-            let inner_r = px(THUMB_RADIUS - 2.5);
+            let outer_r = px(THUMB_RADIUS + 0.5 * core_t);
+            let inner_r = px((THUMB_RADIUS - 2.5) + 1.0 * core_t);
             let left = bounds.origin.x + inset;
             let width = (bounds.size.width - inset * 2.).max(px(1.));
             let x = left + width * ratio;
@@ -515,17 +565,17 @@ pub fn win11_slider(
                 fill(Bounds::new(point(x - inner_r, y - inner_r), size(inner_r * 2., inner_r * 2.)), slider_thumb)
                     .corner_radii(inner_r),
             );
-            let drag_state = dragging.clone();
+            let drag_state = state.clone();
             let drag_change = drag_change.clone();
             window.on_mouse_event(move |ev: &MouseMoveEvent, phase, _, cx| {
-                if phase.bubble() && ev.dragging() && *drag_state.read(cx) {
+                if phase.bubble() && ev.dragging() && drag_state.read(cx).dragging {
                     drag_change(snap(fraction(bounds, ev.position.x)), cx);
                 }
             });
-            let up_state = dragging;
+            let up_state = state;
             window.on_mouse_event(move |ev: &MouseUpEvent, _, _, cx| {
-                if ev.button == MouseButton::Left && *up_state.read(cx) {
-                    up_state.update(cx, |active, _| *active = false);
+                if ev.button == MouseButton::Left && up_state.read(cx).dragging {
+                    up_state.update(cx, |active, _| active.dragging = false);
                 }
             });
         },
@@ -548,7 +598,7 @@ pub fn win11_slider(
     )
     .on_mouse_down(MouseButton::Left, move |ev: &MouseDownEvent, window, cx| {
         if let Some(state) = down_drag.borrow().as_ref() {
-            state.update(cx, |active, _| *active = true);
+            state.update(cx, |active, _| active.dragging = true);
         }
         if let Some(bounds) = slot.get() {
             down_change(snap(fraction(bounds, ev.position.x)), cx);
@@ -566,5 +616,15 @@ pub fn win11_slider(
     })
     .child(track);
 
-    div().w(rems(11.25)).flex_shrink_0().child(bar)
+    div()
+        .id((ElementId::from(id), "sl-wrap"))
+        .w(rems(11.25))
+        .flex_shrink_0()
+        .on_hover(move |hovered, window, cx| {
+            if let Some(state) = hover_slot.borrow().as_ref() {
+                state.update(cx, |active, _| active.hovered = *hovered);
+                window.refresh();
+            }
+        })
+        .child(bar)
 }

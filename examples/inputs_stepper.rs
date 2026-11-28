@@ -22,27 +22,38 @@ pub fn ring_input(
 ) -> Stateful<gpui_kit::Div> {
     let focused = focus.is_focused(window);
     let radius = f32::from(cx.theme().radius);
-    h_flex()
+    let base = h_flex()
         .id((ElementId::from(id), "ring-input"))
         .relative()
         .w_full()
         .h_8()
         .px_2p5()
-        .contour_fill(cx.theme().button, radius)
-        .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .child(Input::new(state).appearance(false).p_0()),
-        )
-        .ring_highlight(control_highlight(cx), radius)
-        .child(focus_ring_layer(
-            (ElementId::from(id), "input-focus"),
-            focused,
-            cx.theme().ring,
+        .contour_fill(cx.theme().button, radius);
+    let base = if focused {
+        base
+    } else {
+        pointer_feedback(
+            (ElementId::from(id), "input-hover"),
+            base,
+            cx.theme().button_hover,
+            cx.theme().transparent,
             radius,
-            Duration::from_millis(130),
-        ))
+        )
+    };
+    base.child(
+        div()
+            .flex_1()
+            .min_w_0()
+            .child(Input::new(state).appearance(false).p_0()),
+    )
+    .ring_highlight(control_highlight(cx), radius)
+    .child(focus_ring_layer(
+        (ElementId::from(id), "input-focus"),
+        focused,
+        cx.theme().ring,
+        radius,
+        Duration::from_millis(130),
+    ))
 }
 
 /// Strips `gpui_kit::Textarea` native border/fill and wraps it with the Fluent 2 contour.
@@ -55,13 +66,24 @@ pub fn ring_textarea(
 ) -> Stateful<gpui_kit::Div> {
     let focused = focus.is_focused(window);
     let radius = f32::from(cx.theme().radius);
-    div()
+    let base = div()
         .id((ElementId::from(id), "ring-textarea"))
         .relative()
         .w_full()
         .p_2()
-        .contour_fill(cx.theme().button, radius)
-        .child(Textarea::new(state).appearance(false).p_0())
+        .contour_fill(cx.theme().button, radius);
+    let base = if focused {
+        base
+    } else {
+        pointer_feedback(
+            (ElementId::from(id), "textarea-hover"),
+            base,
+            cx.theme().button_hover,
+            cx.theme().transparent,
+            radius,
+        )
+    };
+    base.child(Textarea::new(state).appearance(false).p_0())
         .ring_highlight(control_highlight(cx), radius)
         .child(focus_ring_layer(
             (ElementId::from(id), "textarea-focus"),
@@ -92,15 +114,27 @@ pub fn number_stepper<T: 'static>(
     let wheel_focus = focus.clone();
     let key = step.clone();
 
-    h_flex()
+    let base = h_flex()
         .id(id)
         .relative()
         .w(rems(8.125))
         .h_8()
         .pr(px(3.))
         .flex_shrink_0()
-        .contour_fill(cx.theme().button, radius)
-        .ring_highlight(control_highlight(cx), radius)
+        .contour_fill(cx.theme().button, radius);
+    let base = if focused {
+        base
+    } else {
+        pointer_feedback(
+            (ElementId::from(id), "stepper-hover"),
+            base,
+            cx.theme().button_hover,
+            cx.theme().transparent,
+            radius,
+        )
+    };
+
+    base.ring_highlight(control_highlight(cx), radius)
         .child(focus_ring_layer(
             (ElementId::from(id), "stepper-focus"),
             focused,

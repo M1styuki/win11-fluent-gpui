@@ -12,7 +12,7 @@ use std::{
     cell::{Cell, RefCell},
     collections::HashMap,
     rc::Rc,
-    time::Duration,
+    time::{Duration, Instant},
 };
 
 const ITEM_HEIGHT: f32 = 30.;
@@ -122,12 +122,64 @@ pub fn popup_space(
     (open_above, desired.min(available.max(px(1.))))
 }
 
+#[derive(Clone)]
+struct ClosingDropdown {
+    id: &'static str,
+    origin: gpui_kit::Point<Pixels>,
+    max_height: Pixels,
+    width: f32,
+    items: Vec<(String, bool, bool)>,
+    seq: u64,
+    started: Instant,
+}
+
 #[derive(Default, Clone)]
 pub struct Dropdowns {
     /// `(active_dropdown_id, active_index, keyboard_focus)`
     opened: Rc<Cell<Option<(&'static str, usize, bool)>>>,
+    closing: Rc<RefCell<Option<ClosingDropdown>>>,
+    close_seq: Rc<Cell<u64>>,
     bounds: Rc<RefCell<HashMap<&'static str, Bounds<Pixels>>>>,
     scroll: ScrollHandle,
+}
+
+fn snapshot_close(
+    id: &'static str,
+    trigger: Bounds<Pixels>,
+    viewport_height: Pixels,
+    width: f32,
+    options: &[String],
+    selected: Option<usize>,
+    active_idx: usize,
+    closing_cell: &RefCell<Option<ClosingDropdown>>,
+    seq_cell: &Cell<u64>,
+) {
+    let count = options.len();
+    if count == 0 {
+        return;
+    }
+    let (above, max_height) = popup_space(trigger, viewport_height, count);
+    let y = if above {
+        trigger.origin.y - px(4.) - max_height
+    } else {
+        trigger.bottom() + px(4.)
+    };
+    let seq = seq_cell.get().wrapping_add(1);
+    seq_cell.set(seq);
+    let items = options
+        .iter()
+        .enumerate()
+        .map(|(i, label)| (label.clone(), Some(i) == selected, i == active_idx))
+        .collect();
+    *closing_cell.borrow_mut() = Some(ClosingDropdown {
+        id,
+        origin: point(trigger.origin.x, y),
+        max_height,
+        width,
+        items,
+        seq,
+        started: Instant::now(),
+    });
 }
 
 impl Dropdowns {
@@ -177,8 +229,17 @@ impl Dropdowns {
 
         let bounds_map = self.bounds.clone();
         let state = self.opened.clone();
+        let closing_cell = self.closing.clone();
+        let close_seq = self.close_seq.clone();
         let toggle_scroll = self.scroll.clone();
+        let click_bounds = self.bounds.clone();
+        let click_opts: Vec<String> = options.to_vec();
+
         let key_state = self.opened.clone();
+        let key_closing = self.closing.clone();
+        let key_seq = self.close_seq.clone();
+        let key_bounds = self.bounds.clone();
+        let key_opts: Vec<String> = options.to_vec();
         let key_scroll = self.scroll.clone();
         let select = Rc::new(on_select);
         let key_select = select.clone();
@@ -224,9 +285,23 @@ impl Dropdowns {
                     return;
                 }
                 cx.stop_propagation();
-                if is_open {
+                if let Some((_, active_idx, _)) = state.get().filter(|(k, _, _)| *k == id) {
+                    if let Some(tb) = click_bounds.borrow().get(id).copied() {
+                        snapshot_close(
+                            id,
+                            tb,
+                            window.viewport_size().height,
+                            width,
+                            &click_opts,
+                            selected,
+                            active_idx,
+                            &closing_cell,
+                            &close_seq,
+                        );
+                    }
                     state.set(None);
                 } else {
+                    *closing_cell.borrow_mut() = None;
                     let initial = selected.unwrap_or(0).min(count - 1);
                     state.set(Some((id, initial, false)));
                     toggle_scroll.set_offset(point(px(0.), px(0.)));
@@ -240,14 +315,41 @@ impl Dropdowns {
                 let active = key_state.get().filter(|(k, _, _)| *k == id);
                 match (active, ev.keystroke.key.as_str()) {
                     (None, "enter" | "space" | "up" | "down") => {
+                        *key_closing.borrow_mut() = None;
                         let initial = selected.unwrap_or(0).min(count - 1);
                         key_state.set(Some((id, initial, true)));
                         key_scroll.set_offset(point(px(0.), px(0.)));
                     }
-                    (Some(_), "escape" | "tab") => {
+                    (Some((_, idx, _)), "escape" | "tab") => {
+                        if let Some(tb) = key_bounds.borrow().get(id).copied() {
+                            snapshot_close(
+                                id,
+                                tb,
+                                window.viewport_size().height,
+                                width,
+                                &key_opts,
+                                selected,
+                                idx,
+                                &key_closing,
+                                &key_seq,
+                            );
+                        }
                         key_state.set(None);
                     }
                     (Some((_, idx, _)), "enter" | "space") => {
+                        if let Some(tb) = key_bounds.borrow().get(id).copied() {
+                            snapshot_close(
+                                id,
+                                tb,
+                                window.viewport_size().height,
+                                width,
+                                &key_opts,
+                                selected,
+                                idx,
+                                &key_closing,
+                                &key_seq,
+                            );
+                        }
                         key_state.set(None);
                         key_select(idx, cx);
                     }
@@ -281,11 +383,17 @@ impl Dropdowns {
             let focus_ring = cx.theme().ring;
             let option_radius = offset_radius(popup_radius, MENU_PADDING);
             let state = self.opened.clone();
+            let row_closing = self.closing.clone();
+            let row_seq = self.close_seq.clone();
+            let row_opts: Vec<String> = options.to_vec();
 
             let rows = options.iter().enumerate().map(|(i, label)| {
                 let select = select.clone();
                 let state = state.clone();
                 let hover_state = state.clone();
+                let click_closing = row_closing.clone();
+                let click_seq = row_seq.clone();
+                let click_opts = row_opts.clone();
                 let is_selected = Some(i) == selected;
                 let is_pointed = i == active_idx;
                 let is_kbd_focused = is_pointed && keyboard_focus;
@@ -358,6 +466,17 @@ impl Dropdowns {
                     )
                     .on_click(move |_, window, cx| {
                         cx.stop_propagation();
+                        snapshot_close(
+                            id,
+                            trigger_bounds,
+                            window.viewport_size().height,
+                            width,
+                            &click_opts,
+                            selected,
+                            i,
+                            &click_closing,
+                            &click_seq,
+                        );
                         state.set(None);
                         select(i, cx);
                         window.refresh();
@@ -377,6 +496,9 @@ impl Dropdowns {
             });
 
             let state_out = self.opened.clone();
+            let out_closing = self.closing.clone();
+            let out_seq = self.close_seq.clone();
+            let out_opts = row_opts.clone();
             control = control.child(
                 deferred(
                     anchored()
@@ -399,6 +521,17 @@ impl Dropdowns {
                                 .occlude()
                                 .on_mouse_down_out(move |ev, window, _| {
                                     if !trigger_bounds.contains(&ev.position) {
+                                        snapshot_close(
+                                            id,
+                                            trigger_bounds,
+                                            window.viewport_size().height,
+                                            width,
+                                            &out_opts,
+                                            selected,
+                                            active_idx,
+                                            &out_closing,
+                                            &out_seq,
+                                        );
                                         state_out.set(None);
                                         window.refresh();
                                     }
@@ -415,10 +548,10 @@ impl Dropdowns {
                                 .child(Scrollbar::vertical(&self.scroll))
                                 .with_animation(
                                     SharedString::from(format!("{id}-open")),
-                                    Animation::new(Duration::from_millis(140))
+                                    Animation::new(Duration::from_millis(115))
                                         .with_easing(ease_out_quint()),
                                     move |menu, t| {
-                                        let dy = if above { 4. } else { -4. };
+                                        let dy = if above { 3. } else { -3. };
                                         menu.opacity(t).top(px(dy * (1. - t)))
                                     },
                                 ),
@@ -426,6 +559,79 @@ impl Dropdowns {
                 )
                 .with_priority(1),
             );
+        } else {
+            let expired = self
+                .closing
+                .borrow()
+                .as_ref()
+                .is_some_and(|c| c.id == id && c.started.elapsed() >= Duration::from_millis(90));
+            if expired {
+                *self.closing.borrow_mut() = None;
+            }
+            if let Some(closing) = self.closing.borrow().as_ref().filter(|c| c.id == id) {
+                let accent = cx.theme().accent;
+                let primary = cx.theme().primary;
+                let option_radius = offset_radius(popup_radius, MENU_PADDING);
+                let fade_rows = closing.items.iter().enumerate().map(|(i, (label, is_sel, is_ptr))| {
+                    h_flex()
+                        .id(("closing-opt", i))
+                        .relative()
+                        .h(px(ITEM_HEIGHT))
+                        .w_full()
+                        .px_2()
+                        .gap_2()
+                        .flex_shrink_0()
+                        .items_center()
+                        .when(*is_ptr, |d| d.contour_fill(accent, option_radius))
+                        .child(
+                            div()
+                                .flex_1()
+                                .min_w_0()
+                                .truncate()
+                                .text_sm()
+                                .text_color(cx.theme().popover_foreground)
+                                .child(label.clone()),
+                        )
+                        .child(
+                            h_flex()
+                                .size(px(14.))
+                                .flex_shrink_0()
+                                .justify_center()
+                                .items_center()
+                                .when(*is_sel, |d| d.child(check_mark(primary))),
+                        )
+                });
+                control = control.child(
+                    deferred(
+                        anchored()
+                            .position(closing.origin)
+                            .snap_to_window_with_margin(px(4.))
+                            .child(
+                                v_flex()
+                                    .relative()
+                                    .w(px(closing.width))
+                                    .max_h(closing.max_height)
+                                    .p(px(MENU_PADDING))
+                                    .overflow_hidden()
+                                    .rounded(cx.theme().radius_lg)
+                                    .contour(
+                                        Some(cx.theme().popover),
+                                        Some(cx.theme().border),
+                                        popup_radius,
+                                    )
+                                    .shadow_md()
+                                    .child(v_flex().gap(px(ITEM_GAP)).children(fade_rows))
+                                    .with_animation(
+                                        SharedString::from(format!("{id}-close-{}", closing.seq)),
+                                        Animation::new(Duration::from_millis(85))
+                                            .with_easing(ease_out_quint()),
+                                        |menu, t| menu.opacity(1. - t),
+                                    ),
+                            ),
+                    )
+                    .with_priority(1),
+                );
+            }
         }
 
         control.into_any_element()

@@ -1,5 +1,5 @@
 use super::dropdown::chevron_right;
-use super::motion::{pointer_feedback, smooth_spring};
+use super::motion::{pointer_feedback, smooth_spring, smooth_value};
 use super::shape::{ContinuousCorners as _, paint_fill};
 use gpui_kit::component::{
     ActiveTheme as _, Icon, Root,
@@ -164,15 +164,22 @@ pub fn titlebar(
         )
 }
 
-/// Spring-animated left navigation rail with responsive collapse (`< 680px -> 56px`).
+/// Smoothly collapsible left navigation rail (`< 680px -> 56px` over `170ms`) with spring pill.
 pub fn sidebar_nav(
     viewport_width: Pixels,
     active_index: usize,
     pill_id: &'static str,
     items: impl IntoIterator<Item = AnyElement>,
-    cx: &App,
+    window: &mut Window,
+    cx: &mut App,
 ) -> impl IntoElement {
-    let nav_w = sidebar_width(viewport_width);
+    let nav_w = px(smooth_value(
+        "sidebar-width",
+        f32::from(sidebar_width(viewport_width)),
+        Duration::from_millis(170),
+        window,
+        cx,
+    ));
     let pill_color = cx.theme().sidebar_accent;
     let pill_radius = f32::from(cx.theme().radius);
 
@@ -299,7 +306,7 @@ pub fn page_header(title: &'static str, extra: Option<AnyElement>, cx: &App) -> 
 }
 
 /// Drill-down breadcrumb header: keeps `parent_title` in identical coordinates (no left
-/// back arrow) and slides `> child_title` in from `-14px` over `220ms ease_out_quint`.
+/// back arrow) and slides `> child_title` in from `-12px` over `175ms ease_out_quint`.
 pub fn subpage_breadcrumb_header(
     parent_title: &'static str,
     child_title: &'static str,
@@ -351,8 +358,8 @@ pub fn subpage_breadcrumb_header(
         )
         .with_animation(
             SharedString::from(format!("subpage-crumb-{subpage_key}")),
-            Animation::new(Duration::from_millis(220)).with_easing(ease_out_quint()),
-            |d, t| d.opacity(t).left(px(-14. * (1. - t))),
+            Animation::new(Duration::from_millis(175)).with_easing(ease_out_quint()),
+            |d, t| d.opacity(t).left(px(-12. * (1. - t))),
         );
 
     v_flex()
@@ -366,21 +373,39 @@ pub fn subpage_breadcrumb_header(
         .when_some(extra, |d, el| d.child(el))
 }
 
-/// Destructive confirmation modal: borderless `popover` + `radius_lg` + `shadow_xl`.
-pub fn modal_dialog(id: &'static str, content: Div, cx: &App) -> impl IntoElement {
+/// Destructive confirmation modal: borderless `popover` + `radius_lg` + `shadow_xl`
+/// with synced overlay fade (`150ms` enter / `100ms` non-blocking exit).
+pub fn modal_dialog(
+    id: &'static str,
+    open: bool,
+    content: Div,
+    window: &mut Window,
+    cx: &mut App,
+) -> impl IntoElement {
+    let alpha = smooth_value(
+        (ElementId::from(id), "modal-vis"),
+        if open { 1. } else { 0. },
+        Duration::from_millis(if open { 150 } else { 100 }),
+        window,
+        cx,
+    );
+    if !open && alpha <= 0.005 {
+        return div().into_any_element();
+    }
     let radius = f32::from(cx.theme().radius_lg);
+    let overlay = cx.theme().overlay;
     div()
         .id(id)
         .absolute()
         .top_0()
         .left_0()
         .size_full()
-        .occlude()
+        .when(open, |d| d.occlude())
         .p_5()
         .flex()
         .items_center()
         .justify_center()
-        .bg(cx.theme().overlay)
+        .bg(overlay.opacity(overlay.a * alpha))
         .child(
             v_flex()
                 .id((ElementId::from(id), "body"))
@@ -388,15 +413,53 @@ pub fn modal_dialog(id: &'static str, content: Div, cx: &App) -> impl IntoElemen
                 .w_full()
                 .max_w(rems(24.))
                 .p_5()
+                .opacity(alpha)
+                .top(px(4. * (1. - alpha)))
                 .text_color(cx.theme().popover_foreground)
                 .rounded(cx.theme().radius_lg)
                 .contour_fill(cx.theme().popover, radius)
                 .shadow_xl()
-                .child(content)
-                .with_animation(
-                    "dialog-open",
-                    Animation::new(Duration::from_millis(160)).with_easing(ease_out_quint()),
-                    |d, t| d.opacity(t).top(px(6. * (1. - t))),
-                ),
+                .child(content),
         )
+        .into_any_element()
+}
+
+/// Inline status banner with `130ms` `+3px` entrance and `95ms` fade-out.
+pub fn status_banner(
+    id: &'static str,
+    visible: bool,
+    danger: bool,
+    message: SharedString,
+    window: &mut Window,
+    cx: &mut App,
+) -> impl IntoElement {
+    let alpha = smooth_value(
+        (ElementId::from(id), "banner-vis"),
+        if visible { 1. } else { 0. },
+        Duration::from_millis(if visible { 130 } else { 95 }),
+        window,
+        cx,
+    );
+    if !visible && alpha <= 0.005 {
+        return div().into_any_element();
+    }
+    let radius = f32::from(cx.theme().radius_lg);
+    let fg = if danger {
+        cx.theme().danger
+    } else {
+        cx.theme().foreground
+    };
+    div()
+        .id(id)
+        .relative()
+        .w_full()
+        .px_3p5()
+        .py_2()
+        .opacity(alpha)
+        .top(px(3. * (1. - alpha)))
+        .text_xs()
+        .text_color(fg)
+        .contour(Some(cx.theme().group_box), Some(cx.theme().border), radius)
+        .child(message)
+        .into_any_element()
 }

@@ -253,6 +253,7 @@ linear_gradient(
 - **状态表与组合规则（互斥单层底色）**：
   - 触发器底色与高光同 `6.1`；可点击项数量为 `0` 时整控件 `opacity(0.45)` 且禁止展开。
   - 展开态触发器停用 `pointer_feedback`，并在 `150ms` 内通过 `focus_ring_layer` 绘制 `1px` `cx.theme().ring` 边框；关闭时同步淡出。
+  - 弹出与收起动画：展开 **`115ms ease_out_quint`** 附带按方向对齐的 `±3px` 位移（向下 `-3px → 0`，向上 `+3px → 0`）；关闭时保留 **`85ms`** 原地非阻塞轻淡出（退场不拦截鼠标点击与调试边界，连续点击可立即开启另一菜单）。
   - **选项行三维状态严格分离**：
     1. **已选中（Selected）**：仅由固定在每行最右侧 `14×14px` 占位槽中的 `primary` 勾选图标表达（未选中行仍保留等宽占位，禁止导致文本跳动）。
     2. **当前指向（Hover / Active）**：鼠标 `.on_hover` 与键盘方向键共用同一个当前指向索引 `active_index`；命中该行时仅绘制**单层**连续曲率 `contour_fill(accent, option_radius)`（禁止在底色之上再叠加第二层 `pointer_feedback` 造成亮度翻倍）；非指向行挂载 `pointer_feedback(..., accent.opacity(0.65), accent, option_radius)`。
@@ -263,41 +264,41 @@ linear_gradient(
 ### 6.3 开关（`win11_switch`）
 
 - **尺寸与结构**：
-  - 整体宽高严格固定为 `40×20px`（`radius = 10px`）；圆点直径严格固定为 **`12px`**（上下与左右初始边距 `4px`，行程 `16px`）。
-  - 禁止在悬停或按下时改变圆点直径或外框尺寸。
+  - 整体宽高严格固定为 `40×20px`（`radius = 10px`）；圆点常态直径严格固定为 **`12px`**（上下与左右初始边距 `4px`，行程 `16px`）。
+  - 禁止在悬停时改变圆点或外框尺寸；仅在左键按住未松手时允许圆点沿轨道方向轻微拉伸 `12px → 15px`（`90ms` 内缩锚定），松手回弹滑动。
 - **状态表**：
 
-| 状态 | 轨道底色 | 轨道描边 | 圆点颜色 | 圆点位移 |
+| 状态 | 轨道底色 | 轨道描边 | 圆点颜色 | 圆点位移 / 形态 |
 | :--- | :--- | :--- | :--- | :--- |
 | 关闭·常态 | `transparent` | **`1.1px`** `foreground.opacity(0.62)` | `muted_foreground` | 左端 `x = pad` |
-| 关闭·悬停 | `accent`（`120ms`） | **`1.1px`** `foreground.opacity(0.80)` | `foreground.opacity(0.85)` | 左端 `x = pad` |
-| 关闭·按下 | `secondary_active`（`90ms`） | **`1.1px`** `foreground.opacity(0.80)` | `foreground.opacity(0.85)` | 左端 `x = pad` |
+| 关闭·悬停 | `accent`（`100ms`） | **`1.1px`** `foreground.opacity(0.80)` | `foreground.opacity(0.85)` | 左端 `x = pad` |
+| 关闭·按下 | `secondary_active`（`75ms`） | **`1.1px`** `foreground.opacity(0.80)` | `foreground.opacity(0.85)` | 左端 `x = pad`，`12→15px` 微拉 |
 | 开启·常态 | `primary`（`150ms`） | 同背景色 `primary` | `switch_thumb` | 右端 `x = pad + travel` |
-| 开启·悬停 / 按下 | `primary_hover` / `primary_active` | 同当前背景色 | `switch_thumb` | 右端 `x = pad + travel` |
-| 禁用 | 保持对应态样式 | 保持对应态样式 | 保持对应态样式 | 整体 `opacity(0.45)` |
+| 开启·悬停 / 按下 | `primary_hover` / `primary_active` | 同当前背景色 | `switch_thumb` | 右端内缩 anchors，`12→15px` 微拉 |
+| 禁用 | 保持对应态样式 | 保持对应态样式 | 保持对应态样式 | 整体 `120ms` 平滑渐变至 `opacity(0.45)` |
 
 - **交互与约束**：圆点位移动画使用 `smooth_spring`；挂载 `Role::Switch`、`aria_selected(on)`、`aria_label(...)`；支持左键点击以及 `Space` / `Enter` 切换。
 
 ### 6.4 数值步进器（`number_stepper`）
 
-- **尺寸与结构**：外框 `w(rems(8.125)).h_8().pr(px(3.))`（`130×32px`），圆角 `cx.theme().radius`（`5px`），按 `4.4` 节顺序挂载 `contour_fill(button)` -> `ring_highlight(control_highlight)` -> `focus_ring_layer(130ms)`。左侧嵌入无原生框文本输入（`appearance(false).p_0().pl_2p5()`）；右侧放置两个 `26×26px`（`size(px(26.))`）上下调节按钮，构成上/下/右三向 `3px` 均匀内距，点击热区采用 `pointer_feedback`、CAD 等距圆角 `offset_radius(radius, 3.)`（约 `2.34px`）、`accent` 悬停 / `secondary_active` 按下。
+- **尺寸与结构**：外框 `w(rems(8.125)).h_8().pr(px(3.))`（`130×32px`），圆角 `cx.theme().radius`（`5px`），按 `4.4` 节顺序挂载 `contour_fill(button)` -> `pointer_feedback(button_hover, transparent)`（仅未聚焦态 `100ms` 外框悬停）-> `ring_highlight(control_highlight)` -> `focus_ring_layer(130ms)`。左侧嵌入无原生框文本输入（`appearance(false).p_0().pl_2p5()`）；右侧放置两个 `26×26px`（`size(px(26.))`）上下调节按钮，构成上/下/右三向 `3px` 均匀内距，点击热区采用 `pointer_feedback`、CAD 等距圆角 `offset_radius(radius, 3.)`（约 `2.34px`）、`accent` 悬停 / `secondary_active` 按下。
 - **交互与约束**：按住增减按钮超过 **`500ms`** 触发连发，连发间隔 **`65ms`**；焦点状态下响应 `Up` / `Down` 方向键及鼠标滚轮 `±1` 步进；输入在聚焦失焦或提交时按上下界及整数步长校正。
 
 ### 6.5 文本输入框、数值输入框与滑条
 
 - **通用单行/多行文本输入（`ring_input` / `ring_textarea`）**：
-  - 禁止直接使用 `gpui_kit::Input` / `Textarea` 默认灰框与聚焦外环。**必须**用无原生外观（`.appearance(false).p_0()`）嵌入 `ring_input`（`h_8()`、`px_2p5()`）或 `ring_textarea`（`p_2()`），外层统一绘制 `contour_fill(button)` -> `ring_highlight(control_highlight)` -> `focus_ring_layer(130ms)`；内置清除微按钮圆角使用 `offset_radius(radius, 3.)`。
+  - 禁止直接使用 `gpui_kit::Input` / `Textarea` 默认灰框与聚焦外环。**必须**用无原生外观（`.appearance(false).p_0()`）嵌入 `ring_input`（`h_8()`、`px_2p5()`）或 `ring_textarea`（`p_2()`），外层统一绘制 `contour_fill(button)` -> `pointer_feedback(button_hover, transparent)`（仅未聚焦态 `100ms` 悬停）-> `ring_highlight(control_highlight)` -> `focus_ring_layer(130ms)`；内置清除微按钮圆角使用 `offset_radius(radius, 3.)`。
 - **自绘数值输入框（`number_text`）**：
   - 单独使用时高 `32px`，配属滑条时高 `28px`；按 `4.4` 节严格顺序构建：`contour_fill` -> `pointer_feedback` -> `ring_highlight` -> `focus_ring_layer(130ms)`；支持 `Enter` 提交、`Esc` 还原、`Ctrl+A` 全选、`Ctrl+V` 粘贴、`Backspace`/`Delete`/左右/`Home`/`End`（含 `Shift` 选区）。
 - **滑条（`win11_slider` / Slider）**：
   - **禁止**混用组件库默认 `Slider`；必须统一使用自绘双圆滑块。
   - 热区高 `28px`，`pointer_feedback` 圆角 `cx.theme().radius`（底色 `accent.opacity(0.55)` / `accent`）；两端点击与拖拽边距 `TRACK_INSET` 为 `8px ~ 10px`。
   - 轨道高 `6px`、圆角 `3px`：底轨 `slider_bar.opacity(0.22)`，已激活进度段 `slider_bar`。
-  - 滑块为同心双圆：外环半径 `8px`（`slider_bar.opacity(0.65)`），内芯半径 `5.5px`（`slider_thumb`）；挂载 `Role::Slider` 与键盘 `Left/Right/Up/Down` 步进支持。
+  - 滑块为同心双圆：外环半径 `8px`（`slider_bar.opacity(0.65)`），内芯半径常态 `5.5px`（悬停或拖拽时 `110ms` 轻扩至 `6.5px`，`slider_thumb`）；点击轨道空白处支持 **`110ms`** 平滑滑移至目标点，主动拖拽期间保持 **`0ms`** 1:1 跟手；挂载 `Role::Slider` 与键盘 `Left/Right/Up/Down` 步进支持。
 
 ### 6.6 侧边导航栏
 
-- **响应式断点**：视口宽度 `< px(680.)` 自动切换为紧凑宽度 `px(56.)`（仅居中图标 + Tooltip 提示）；`>= px(680.)` 为展开宽度 `px(148.)`（图标 + 单行截断标签，`px_2p5().gap_2()`）。
+- **响应式断点与平滑折叠**：视口宽度 `< px(680.)` 自动切换为紧凑宽度 `px(56.)`（仅居中图标 + Tooltip 提示）；`>= px(680.)` 为展开宽度 `px(148.)`（图标 + 单行截断标签，`px_2p5().gap_2()`）。侧栏宽度变更支持 **`170ms`** 平滑过渡与文字标签同步渐隐。
 - **高亮指示**：采用 `smooth_spring` 驱动滑动高亮胶囊（胶囊高 `rems(2.25)`、行步进 `rems(2.5)`、圆角 `cx.theme().radius`、填充 `cx.theme().sidebar_accent`）。
 - **状态约束**：**已选中导航项的 `hover_fill` 与 `press_fill` 必须为 `cx.theme().transparent`**，禁止在选中胶囊上叠加第二层悬停背景；未选中项悬停为 `sidebar_accent.opacity(0.65)`。图标统一 `18×18px`、描边 `1.5px`（选中态 `primary`，未选中态 `muted_foreground`）。
 
@@ -307,31 +308,37 @@ linear_gradient(
 - **标题栏排版对齐（强制）**：
   1. 一级标题（例如「显示」）进入二级页时**坐标位置必须绝对保持不变**，**左侧禁止添加返回箭头**；字体保持 `text_xl().font_weight(FontWeight::SEMIBOLD)`，颜色转为 `muted_foreground`（悬停亮至 `foreground`）表示可点击返回。
   2. 一级标题与二级标题之间用 `chevron_right`（`10×14px`，线宽 `1.35px`）分隔，外层容器间距对称（`gap_3()`），箭头需纵向居中微调 `.pt(px(1.))` 以匹配大号中文基线。
-- **转场动画**：`> 二级标题` 面包屑从 `-14px`、下方页面内容区从 `-20px ~ -24px` 同步以 **`220ms ease_out_quint`** **向右滑入**。
+- **转场动画**：`> 二级标题` 面包屑从 `-12px`、下方页面内容区从 `-14px` 同步以 **`175ms ease_out_quint`** **向右滑入**；退回一级页时以 **`140ms ease_out_quint`** **从 `+12px` 反向滑回**，方向形成闭环。
 
 ### 6.8 模态对话框
 
 - **适用范围**：仅限不可逆删除确认或复杂多步弹窗；轻量配置优先使用 `6.7` 节二级子页。
-- **视觉规范**：全屏遮罩 `bg(cx.theme().overlay).occlude().p_5()`；对话框面板背景 `cx.theme().popover`、圆角 `cx.theme().radius_lg`、**无边框描边**、`.shadow_xl()`；入场动画 `160ms ease_out_quint` 附带 `6px` 纵向位移。
+- **视觉规范与动画**：全屏遮罩 `bg(cx.theme().overlay).p_5()`；对话框面板背景 `cx.theme().popover`、圆角 `cx.theme().radius_lg`、**无边框描边**、`.shadow_xl()`；入场时遮罩与面板同步以 **`150ms ease_out_quint`** 淡入（面板附带 `4px` 上移），退场时同步以 **`100ms`** 非阻塞轻淡出（关闭期不阻挡底层交互）。
 
 ---
 
 ## 7. 动效与滚动
 
-### 7.1 动效时长参数表
+### 7.1 动效时长参数表（macOS 桌面克制档）
 
-| 交互对象 | 策略 / 时长 | 缓动函数 / 位移参数 |
-| :--- | :--- | :--- |
-| 指针按下反馈 (`press`) | `90ms` | `motion_tokens().easing_move` |
-| 指针悬停反馈 (`hover`) | `120ms` | `motion_tokens().easing_move` |
-| 输入框 / 步进器聚焦框 | `130ms` | `motion_tokens().easing_move` |
-| 下拉菜单弹出 | `140ms` | `ease_out_quint()` · `±4px` 纵向偏移 |
-| 下拉展开边框 / 开关底色混合 | `150ms` | `motion_tokens().easing_move` |
-| 导航文字显隐 / 模态弹窗入场 | `160ms` | 导航走 `easing_move`；弹窗走 `ease_out_quint()` + `6px` 上移 |
-| 同级页面切换 (`entrance`) | `190ms` | `ease_out_quint()` · `6px` 上移 |
-| 条件行展开与折叠 (`expand_progress` / `reveal_row`) | `210ms` | `max_h(max_height * t)` + `opacity(t)` + `-4px * (1 - t)` |
-| 二级子页 / 分段向右滑入 (`slide_entrance`) | `220ms` | `ease_out_quint()` · `-20px ~ -24px`（面包屑 `-14px`） |
-| 开关圆点 / 侧边导航胶囊 | 物理弹簧 | `motion_tokens().spring_move` |
+遵循桌面端黄金原则：**高频交互 `<= 120ms`、所有关闭退场动画比入场快 `25% ~ 35%`、直接拖拽/实时数据保持 `0ms` 1:1 跟手、标题栏原生系统键响应 `<= 80ms`**。
+
+| 交互对象 | 入场 / 触发时长 | 退场 / 收起时长 | 缓动函数 / 位移参数 |
+| :--- | :--- | :--- | :--- |
+| 指针按下反馈 (`press`) | `75ms` | `75ms` | `motion_tokens().easing_move` |
+| 指针悬停反馈 (`hover`) | `100ms` | `100ms` | `motion_tokens().easing_move`（按钮 / 行 / 输入外框 / 步进器） |
+| 禁用态透明度渐变 (`enabled ↔ 0.45`) | `120ms` | `120ms` | `motion_tokens().easing_move` |
+| 输入框 / 步进器聚焦框 / 状态提示条 | `130ms` | `95ms`（提示条） | 聚焦走 `easing_move`；提示条 `ease_out_quint()` · `+3px` |
+| 下拉菜单弹出与收起 | `115ms` | `85ms`（非阻塞淡出） | `ease_out_quint()` · `±3px` 方向翻转 |
+| 滑块点轨滑移 / 内芯微扩 (`5.5→6.5px`) | `110ms` | `110ms` | `easing_move`（主动拖拽期间 `0ms` 跟手） |
+| 下拉展开边框 / 开关底色混合 | `150ms` | `140ms ~ 150ms` | `motion_tokens().easing_move` |
+| 开关圆点按住微拉 (`12→15px`) | `90ms` | `90ms` | `easing_move`（开启态向内缩 anchor） |
+| 同级页面切换 (`entrance`) | `135ms` | — | `ease_out_quint()` · `3px` 上移 |
+| 模态弹窗及遮罩 | `150ms` | `100ms`（非阻塞淡出） | `ease_out_quint()` · 遮罩同步淡入 + `4px` 上移 |
+| 侧边栏折叠 (`148px ↔ 56px`) | `170ms` | `170ms` | `easing_move` + 导航标签透明度渐变 |
+| 条件行展开与折叠 (`expand_progress` / `reveal_row`) | `175ms` | `130ms` | `max_h(max_height * t)` + `opacity(t)` + `-4px * (1 - t)` |
+| 二级子页滑入 / 滑回 (`slide_entrance` / `slide_return`) | `175ms` | `140ms` | `ease_out_quint()` · `-14px` 进 / `+12px` 回（面包屑 `-12px`） |
+| 开关圆点 / 侧边导航胶囊 | 物理弹簧 | 物理弹簧 | `motion_tokens().spring_move`（无过冲） |
 
 ### 7.2 条件显现生命周期
 
