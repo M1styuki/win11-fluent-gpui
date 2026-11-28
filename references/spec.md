@@ -1,0 +1,381 @@
+# Windows 11 Fluent 2 × GPUI Kit 界面工程规范
+
+- **文档编号**：`UI-SPEC-WIN11-GPUI`
+- **版本**：`1.1`
+- **状态**：强制规范（Normative）
+- **适用技术栈**：Windows 10 (18362+) / Windows 11 x64、`gpui-kit 0.11.0`
+
+---
+
+## 1. 范围与规范性用语
+
+### 1.1 用语定义
+
+本文使用与 RFC 2119 等价的中文规范性关键词：
+
+- **必须**：强制要求，任何违背均视为不合规实现。
+- **禁止**：强制禁止，不允许例外。
+- **应当**：在无充分架构冲突的情况下必须遵守的默认实现；若偏离须提供可验证的替代理由。
+- **可选**：允许根据具体产品业务需求裁剪的扩展项。
+
+### 1.2 单位与基准
+
+- `px` 表示与 DPI 缩放无关的逻辑像素。
+- `rem` 以全局根字号 `px(16.)` 为换算基准（即 `1rem = 16px`）。
+- 颜色以 RGBA/HEX 表示，所有交互及业务模块必须通过 `cx.theme()` 语义 Token 间接读取。
+
+### 1.3 规范优先级
+
+在 Windows 10/11 `gpui-kit` 桌面项目中，若通用设计指南（`gpui-kit-design-guides`）与本规范在焦点环（`theme.focus_ring = false` + `focus_ring_layer`）、按钮变体（透明 `ButtonCustomVariant` + 外层连续曲率）、卡片缝隙（`1.5px` 无边框拼接瓦片）、模态框去描边或窗口激活方式上存在冲突，**必须**以本规范为最高优先级。
+
+---
+
+## 2. 窗口与系统集成
+
+### 2.1 DWM 材质与窗口属性
+
+当扩展帧 `WS_EX_NOREDIRECTIONBITMAP` 在 `GWL_EXSTYLE` 中置位时，窗口初始化必须按以下 DWM 属性配置：
+
+1. **系统背景材质**：设置 `DWMWA_SYSTEMBACKDROP_TYPE` 为 `DWMSBT_MAINWINDOW`；通过 `DwmExtendFrameIntoClientArea` 传入 `MARGINS { -1, -1, -1, -1 }`，使 Mica 材质覆盖含标题栏在内的全部客户区。
+2. **窗口外轮廓**：设置 `DWMWA_WINDOW_CORNER_PREFERENCE` 为 `DWMWCP_ROUND`。
+3. **沉浸式深浅模式**：随主题模式切换同步更新 `DWMWA_USE_IMMERSIVE_DARK_MODE`（深色为 `1`，浅色为 `0`）。
+4. **系统按钮剥离**：从 `GWL_STYLE` 移除 `WS_SYSMENU`，并调用 `SetWindowPos(..., SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)` 提交变更，防止 DWM 在自绘标题栏下方叠加绘制系统原生 `─ □ ×` 按钮。
+
+### 2.2 自绘标题栏
+
+- **结构**：采用 `TitleBar::new().border_b_0().bg(cx.theme().transparent)`。
+- **应用标题**：字号 `text_xs()`，字重 `FontWeight::MEDIUM`，文字颜色 `cx.theme().muted_foreground`。禁止在标题中附加技术栈或构建类型后缀（例如 `· Rust`、`GPUI`）。
+
+### 2.3 全局排版与 Theme 基础开关
+
+在 `theme.rs` 的 `Theme::update` 回调中必须固定以下基础字段：
+
+- `theme.font_family = "Microsoft YaHei UI".into()`
+- `theme.font_size = px(16.)`
+- `theme.radius = px(5.)`
+- `theme.radius_lg = px(10.)`
+- `theme.shadow = true`
+- `theme.focus_ring = false`（禁用组件库自带外扩焦点环，改由本文 `4.2` 节定义的矢量轮廓线绘制）
+
+### 2.4 最小 Cargo 依赖与 Win32 Feature 清单
+
+全新项目初始化 `Cargo.toml` 时必须开启以下核心依赖与最小 Windows API 特性（测试目标需额外启用 `gpui-kit/test-support`）：
+
+```toml
+gpui-kit = { version = "0.11", default-features = false, features = ["component", "assets"] }
+raw-window-handle = "0.6"
+windows-sys = { version = "0.59", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_UI_Controls",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+[dev-dependencies]
+gpui-kit = { version = "0.11", default-features = false, features = ["component", "assets", "test-support"] }
+```
+
+---
+
+## 3. 色彩与表面层级
+
+### 3.1 Token 隔离约束
+
+- 除 `theme.rs`（以及纯静态常量模块）外，所有 UI 与控件代码**禁止**出现 `rgb(...)`、`rgba(...)`、`hsla(...)` 颜色构造调用。
+- 控件态变化（悬停、按下、禁用、选中、聚焦）**必须**使用 `cx.theme()` 语义 Token 及其 `.opacity(...)` / `.blend(...)` 派生。
+
+### 3.2 表面与交互 Token 定义
+
+`theme.rs` 必须同时覆盖有 Mica 材质与无 Mica 回退两种表面值：
+
+| Token | 深色 Mica | 深色回退 | 浅色 Mica | 浅色回退 | 适用表面 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `background` | `#00000000` | `#202020` | `#00000000` | `#f3f3f3` | 窗口根画布 |
+| `background`（可选纯黑档） | `#00000078` | `#0a0a0a` | — | — | 深黑模式根画布 |
+| `sidebar` / `title_bar` | `#00000000` | `#1c1c1c` | `#00000000` | `#eeeeee` | 侧边导航与标题栏（`title_bar_border` 恒 `#00000000`） |
+| `group_box` | `#ffffff0d` | `#2b2b2b` | `#ffffffb8` | `#ffffff` | 设置卡片瓦片底色 |
+| `popover` | `#2c2c2c` | `#2c2c2c` | `#f9f9f9` | `#f9f9f9` | 下拉菜单弹层与模态对话框（纯黑档 `#16181c`） |
+| `button` / `secondary` | `#ffffff14` | `#ffffff14` | `#ffffffe0` | `#ffffffe0` | 控件常态填充 |
+| `button_hover` / `secondary_hover` | `#ffffff1d` | `#ffffff1d` | `#fffffff4` | `#fffffff4` | 控件悬停填充 |
+| `button_active` / `secondary_active` | `#ffffff0c` | `#ffffff0c` | `#f2f2f2e0` | `#f2f2f2e0` | 控件按下填充 |
+| `accent` | `#ffffff0f` | `#ffffff0f` | `#0000000c` | `#0000000c` | 整行悬停（通常 `opacity(0.65)`）/按下、列表选中 |
+| `foreground` | `#f5f5f5` | `#f5f5f5` | `#1a1a1a` | `#1a1a1a` | 正文、主标题、开关边框基准色 |
+| `muted_foreground` | `#a3a3a3` | `#a3a3a3` | `#5c5c5c` | `#5c5c5c` | 分区标题、辅助描述、常规图标 |
+| `border` | `#ffffff16` ~ `#ffffff18` | `#ffffff16` ~ `#ffffff18` | `#00000016` ~ `#00000018` | `#00000016` ~ `#00000018` | 弹层描边、极弱分割线（透明度 `0.65`） |
+| `input` | `#ffffff26` | `#ffffff26` | `#00000024` | `#00000024` | 输入边框基础 Token |
+| `overlay` | `#00000078` | `#00000078` | `#00000050` | `#00000050` | 模态对话框全屏遮罩 |
+| `switch` | `#ffffff26` | `#ffffff26` | `#00000028` | `#00000028` | 组件库默认开关轨道 Token |
+| `switch_thumb` | `#ffffff` | `#ffffff` | `#ffffff` | `#ffffff` | 开关开启态圆点、深色高光基准 |
+
+### 3.3 强调色与危险色约束
+
+- 业务应用允许自定义 `primary`、`primary_hover`、`primary_active`、`slider_bar`、`progress_bar`、`ring` 为品牌主色，但深浅模式必须分开校对对比度，`primary_foreground` 必须使用 `#ffffff`。
+- 危险色固定在红系（深色 `#d13438` / `#be2b2f` / `#a52226`，浅色 `#c42b1c` / `#b02315` / `#9a1d11`），前景 `#ffffff`。
+
+---
+
+## 4. 几何、圆角、高光与绘制层级
+
+### 4.1 圆角阶梯
+
+全系统矩形圆角仅允许以下三档加胶囊全圆角，**禁止**自定义其它像素半径：
+
+| 档位名称 | 数值 | 映射字段 / 推导 | 适用元素 |
+| :--- | :--- | :--- | :--- |
+| CAD 等距内圆角 | `offset_radius(R_out, p)` | `(R_out - 0.8876 * p).max(0.)` | 下拉菜单选项（`offset_radius(10., 5.) ≈ 5.56px`）、步进器上下微按钮与输入内清除按钮（`offset_radius(5., 3.) ≈ 2.34px`）、高亮与聚焦描边 |
+| 控件圆角 | `5px` | `cx.theme().radius` | 标准按钮、下拉触发器、单行/多行输入框、步进器外框、侧边导航高亮胶囊、滑条悬停热区 |
+| 容器圆角 | `10px` | `cx.theme().radius_lg` | 设置卡片组（首行顶角、末行底角）、下拉弹层面板、模态对话框 |
+| 胶囊圆角 | `height / 2` | 动态计算 | 滑动开关轨道（`10px`）、开关圆点（`6px`）、滑条轨道（`3px`） |
+
+### 4.2 `ContinuousCorners` 连续曲率定义
+
+所有非胶囊、非纯圆形的独立圆角矩形表面（控件背景、按钮、输入/下拉容器、分组卡片瓦片、悬停/按下反馈区、焦点边框与边缘高光）**必须**使用连续曲率三次贝塞尔轮廓（不允许直接用 `.bg(...)` + `.rounded*()` 或 `fill(...).corner_radii(corners)` 绘制常规矩形表面）：
+
+- 支持逐角半径 `[tl, tr, br, bl]`（单角圆角或分组卡片首/末行局部圆角）；若某角半径 `<= 0.`，直接输出锐角顶点而不生成贝塞尔弧段。
+- 单角沿直边的延伸长度缩放为 `1.65` 倍，并按容器宽高做相邻边比例钳位（若 `tl + tr > width`、`bl + br > width`、`tl + bl > height` 或 `tr + br > height`，统一乘以最小比例因子 `scale <= 1.0`），确保窄尺寸容器不产生自交。
+- 以局部正交坐标 `at(along, across)` 描述每个非零圆角（沿当前边为 `along`，向内为 `across`）：
+  1. 起点 `move_to / line_to(at(0., 0.))`
+  2. 第一段三阶贝塞尔：控制点 `at(0.275, 0.)`、`at(0.6, 0.)`，终点 `at(0.8, 0.2)`
+  3. 第二段三阶贝塞尔：控制点 `at(1., 0.4)`、`at(1., 0.725)`，终点 `at(1., 1.)`
+- **`1px` 聚焦描边**内缩半像素：`bounds.dilate(px(-0.5))`，内圆角采用 CAD 等距公式 `offset_radius(radius, 0.5)`，线宽 `PathBuilder::stroke(px(1.))`。
+- **CAD 等距嵌套圆角公式**：当外矩形四周内留均匀边距 $p$ 时，内嵌圆角矩形半径**必须**由外圆角经 `offset_radius(R_out, p) = (R_out - p * 0.887_555_2).max(0.)` 计算得到，确保直边与 45° 斜向法线间距同为 $p$，禁止对嵌套子元素硬编码固定圆角造成转角挤压。
+- **例外边界**：几何胶囊/全圆（滑动开关轨道 `10px` 与圆点 `6px`、滑条轨道 `3px` 与双圆滑块 `8px / 5.5px`、曲线控制点）**应当**继续使用 `quad` / `fill(...).corner_radii(...)`；需要系统投影的容器（卡片 `.shadow_xs()`、弹层 `.shadow_md()`、模态框 `.shadow_xl()`）允许保留无背景填充的 `.rounded*()` 仅用于界定阴影外形，实际表面色必须由 `.contour` / `.contour_fill` / `.contour_fill_corners` 绘制。
+
+### 4.3 轮廓高光（`HighlightRing`）
+
+所有次要按钮、主/危险按钮、下拉选择器、文本与数值输入框及数值步进器**必须**叠加 **`0.65px`** 整圈高光描边（`HIGHLIGHT_STROKE = 0.65`），描边区域内缩半线宽 `bounds.dilate(px(-0.325))`，半径取 `offset_radius(radius, 0.325)`，着色采用 `180°`（由上至下）双停靠点线性渐变：
+
+```rust
+linear_gradient(
+    180.,
+    linear_color_stop(ring.top, 0.0),
+    linear_color_stop(ring.rest, ring.stop),
+)
+```
+
+各主题及控件类型的强制参数如下：
+
+| 类别 | `top` 颜色 | `rest` 颜色 | `stop` |
+| :--- | :--- | :--- | :--- |
+| 深色标准控件（次要按钮 / 下拉 / 输入 / 步进器） | `switch_thumb.opacity(0.16)` | `switch_thumb.opacity(0.08)` | `0.28` |
+| 浅色标准控件（次要按钮 / 下拉 / 输入 / 步进器） | `foreground.opacity(0.08)` | `foreground.opacity(0.14)` | `0.82` |
+| 主强调 / 危险按钮（Primary / Danger） | `switch_thumb.opacity(0.24)` | `switch_thumb.opacity(0.10)` | `0.28` |
+
+### 4.4 三层绘制顺序与前端代码组织
+
+1. **三层绘制顺序（强制）**：所有带轮廓高光的控件必须拆层按固定顺序挂入子树，禁止把 `pointer_feedback` 放在 `ring_highlight` 之后导致悬停底色覆盖边缘光：
+   1) `contour_fill(fill, radius)`（背景底色）
+   2) `pointer_feedback(...)`（悬停/按下反馈；禁用态或菜单展开态跳过）
+   3) `ring_highlight(ring, radius)`（`HighlightRing` 1px 整圈高光）
+   4) `focus_ring_layer(...)`（仅获焦/编辑/展开态渲染 `cx.theme().ring` 焦点描边）
+   5) 前景内容（文本、无框输入组件、箭头图标）
+2. **模块化目录**：通用原语必须按职责拆分于 `controls/` 子模块（`mod.rs`、`card.rs`、`button.rs`、`switch.rs`、`slider.rs`、`dropdown.rs`、`fields.rs`、`stepper.rs`），禁止长期堆叠于单一千行 `controls.rs` 文件中，亦禁止保留无调用的 `#[allow(dead_code)]` 遗留包装函数。
+
+---
+
+## 5. 容器、分组卡片与行布局
+
+### 5.1 分组标题（`section_heading`）
+
+- 样式：`div().px_1().text_xs().font_weight(FontWeight::SEMIBOLD).text_color(cx.theme().muted_foreground)`。
+- 间距：标题与所属卡片组间距 `gap_1p5()`（`6px`）；带标题分组之间间距 `gap_4()`（`16px`）；无标题分组之间间距 `gap_3()`（`12px`）。
+
+### 5.2 卡片瓦片组（`card_rows`）
+
+- **禁止**对同类并列设置行使用带整周边框的单个容器内嵌分割线（自由表单编辑卡 `section_card` 内部可用 `.bg(cx.theme().border.opacity(0.65))` 的 `1px` `hairline` 分隔头部与表单）。设置分组必须由 `v_flex().w_full().gap(px(1.5))` 竖排拼接独立行瓦片构成。
+- 卡片与瓦片表面色**禁止**使用 `.bg(surface)` + `.rounded*()` 绘制，**必须**通过 `.contour_fill(surface, radius_lg)`（`section_card`）与 `.contour_fill_corners(surface, corners)`（`card_rows`）按连续曲率绘制；`.rounded*()` 仅可附加在带 `.shadow_xs()` 的纯阴影外框层上，禁止同时携带 `.bg(...)`。
+- 表格或历史列表贴合 `section_card` 顶部的带底色表头（例如 `table_head`），必须同步使用 `contour_fill_corners` 仅赋顶角 `radius_lg`、底角 `0px`，禁止使用矩形 `.bg(...)` 顶出或截断外角。
+- **首尾圆角规则**（`count` 为总行数，`i` 为 0 基索引，`radius = cx.theme().radius_lg`）：
+  - `count == 1`：`contour_fill_corners` 与阴影外框四角均为 `radius`，交互悬停层 `pointer_feedback_corners` 四角均传入 `radius`。
+  - `i == 0 && count > 1`：仅 `top_left / top_right = radius`，底角为 `px(0.)`（连续曲率填色、悬停层及阴影外框 `.rounded_t(radius)` 保持一致）。
+  - `i + 1 == count && count > 1`：仅 `bottom_left / bottom_right = radius`，顶角为 `px(0.)`（连续曲率填色、悬停层及阴影外框 `.rounded_b(radius)` 保持一致）。
+  - `0 < i < count - 1`：四角均为 `px(0.)`，无阴影圆角修饰。
+
+### 5.3 标准设置行（`setting_row`）
+
+- **尺寸**：`.flex_wrap().w_full().min_h(px(56.)).px_4().py_3().items_center().gap_x_4().gap_y_1()`（含双行副标题的行**应当**使用 `.py_2p5()`）。
+- **栏位**：左侧标签区 `div().flex_1().min_w(px(96.))`；右侧控件区 `h_flex().ml_auto().flex_shrink_0().justify_end()`。
+- **单列页最大宽度**：独立设置列表容器**应当**限制宽度为 `.max_w(rems(56.))`（`896px`）。
+
+### 5.4 整行钻取入口（`navigation_row`）
+
+- **交互模型**：通过 `CardItem::Interactive(Box<dyn FnOnce(Corners<Pixels>) -> Div>)` 接收 `5.2` 计算得到的精确四角半径，并用 `pointer_feedback_corners` 绘制悬停/按下反馈。
+- **布局与无障碍**：`min_h(px(56.)).px_4()`、`.focusable().tab_stop(true).role(Role::Button)`；右侧固定放置向右箭头（颜色 `muted_foreground`）；响应鼠标左键点击以及 `Enter` / `Space` 按键；点击后阻止冒泡。
+
+### 5.5 页面骨架、留白阶梯、字号阶梯与图标规范
+
+1. **顶层框架结构**：自上而下为 `titlebar`（`h_9()` = `36px`，两侧最小化/关闭键各 `w_11()` = `44px`）→ 下方主区 `h_flex().flex_1().min_h_0()`（左侧 `sidebar_nav` 固定内边距 `p_2()`；右侧内容区 `v_flex().flex_1().min_w_0()` 含固定不参与滚动画布的 `page_header` 与下方独立 `ScrollHandle + SmoothScroll` 滚动区域）。
+2. **页面内留白阶梯**：
+   - 一级/二级页面头部：`px_6().pt_2().pb_3().gap_3()`。
+   - 带头部滚动内容区：`px_6().pb_6()`（无独立大标题的紧致工具/历史页用 `p_4().gap_3()` 或 `px_5().py_3p5().gap_3()`）。
+   - 自由表单大卡片内边距：`p_5().gap_4()`；对话框面板内边距：`p_5().gap_3()`。
+3. **字号阶梯（基于 `px(16.)` 根字号）**：
+   - 一级标题 / 面包屑各级标题：`text_xl().font_weight(FontWeight::SEMIBOLD)`（`20px`）。
+   - 对话框 / 恢复卡片标题：`text_base().font_weight(FontWeight::SEMIBOLD)`（`16px`）。
+   - 设置项标题 / 按钮 / 下拉选项 / 正文：`text_sm()`（`14px`，交互标题 `FontWeight::MEDIUM`）。
+   - 分区标题（`section_heading`）、标题栏应用名、副标题说明：`text_xs()`（`12px`）。
+4. **图标规范**：统一使用纯线框矢量图标（或 `1.35px ~ 1.5px` 描边 `PathBuilder` 路径），导航栏图标固定 `18×18px`，控件/下拉/列表内常规图标固定 `14×14px`（`.small()`），微按钮内部图标 `12×12px`（`.xsmall()`）；禁止在同一界面混用粗黑实心与细线框两套风格图标。
+
+---
+
+## 6. 控件规范
+
+### 6.1 按钮
+
+- **尺寸与结构**：
+  - 标准/强调/危险按钮：高 `h_8()`（`32px`）、最小宽 `rems(4.375)` ~ `rems(4.5)`、`px_3()` ~ `px_3p5()`、文本 `.text_sm().font_weight(FontWeight::MEDIUM)`。
+  - 行内微按钮（Inline）：高 `h_7()`（`28px`）、`px_2p5()`。
+  - 遵循 `4.4` 节三层顺序：`contour_fill` -> `pointer_feedback` -> `ring_highlight`。若复用 `gpui_kit::component::button::Button` 承担次要、主强调、危险或透明工具栏按钮，**禁止**直接使用组件库 `.secondary()` / `.primary()` / `.danger()` / `.ghost()` 默认圆形 `quad` 填充与 `.outline()` / `.shadow_2xs()`；**必须**在内部 `Button` 上应用 `.custom(ButtonCustomVariant::new(cx).foreground(fg)).rounded(ButtonRounded::None)` 剥离自带背景与圆角，并交由外层 `ring_button`、`primary_ring_button`、`danger_ring_button` 或 `ghost_button` 按连续曲率统一绘制常态底色（或选中态底色）、悬停/按下 `pointer_feedback` 与 `HighlightRing`（禁用态外层直接用 `.opacity(0.45)`，防止内部 `.disabled(true)` 二次变暗）。仅窗口标题栏紧贴边缘的原生矩形按钮允许保持 `ButtonRounded::None` 直角。
+- **状态表**：
+
+| 状态 | 次要按钮底色 | 高光描边 | 文本色 | 禁用透明度 |
+| :--- | :--- | :--- | :--- | :--- |
+| 常态 | `cx.theme().button` | `HighlightRing`（4.3 节） | `cx.theme().button_foreground` | — |
+| 悬停 | `cx.theme().secondary_hover`（`120ms`） | `HighlightRing` | `cx.theme().button_foreground` | — |
+| 按下 | `cx.theme().secondary_active`（`90ms`） | `HighlightRing` | `cx.theme().button_foreground` | — |
+| 禁用 | `cx.theme().button` | `HighlightRing` | `cx.theme().button_foreground` | `0.45` |
+
+- **交互与约束**：标准按钮及行内按钮均需设置 `.focusable().tab_stop(true).role(Role::Button).aria_label(...)`，并同时响应鼠标点击与 `Enter` / `Space`；禁用态不触发回调且不注册 `pointer_feedback`。
+
+### 6.2 下拉选择器
+
+- **尺寸与结构**：
+  - 触发器：高 `h_8()`（`32px`）、内边距 `px_2p5()`、元素间距 `gap_2()`、圆角 `cx.theme().radius`（`5px`）；严格按 `4.4` 节三层顺序构建（`contour_fill` -> `pointer_feedback` -> `ring_highlight` -> `focus_ring_layer`）。静态宽度 `TRIGGER_LABEL_INSET = 56.`；触发器与菜单最小宽均夹限为 `>= 84.`。
+  - 宽度计算（`resolve_select_widths`）：
+    - CJK 字符保底单字宽 `14.5px`，整串测宽乘以安全系数 `1.06`。
+    - 全局采用严格等宽策略（`SelectWidth::Fit(max)`，禁止使用 `FitSelected` 造成触发器窄于菜单）：`(w, w)`，其中 `w = (widest_option + TRIGGER_LABEL_INSET).clamp(84., max)`。
+  - 指示箭头：`animated_chevron`（`size(px(14.))`，线宽 `1.35px`），展开时旋转 `180°`。
+  - 弹出菜单：高受视口空间与最大 `300px`（或 `rems(21.)`）双重限制；容器采用 `.rounded(cx.theme().radius_lg).contour(Some(popover), Some(border), popup_radius).shadow_md()`；四周内边距固定 `5px`（`MENU_PADDING = 5.`），选项行高 `28px ~ 30px`、行间 `3px`、距触发器间隙 `4px ~ 7px`、选项高亮圆角必须通过 `offset_radius(popup_radius, 5.)`（约 `5.56px`）计算以保证与外框 `10px` 连续曲率严格等距。
+- **状态表**：
+  - 触发器底色与高光同 `6.1`；可点击项数量为 `0` 时整控件 `opacity(0.45)` 且禁止展开。
+  - 展开态触发器停用 `pointer_feedback`，并在 `150ms` 内通过 `focus_ring_layer` 绘制 `1px` `cx.theme().ring` 边框；关闭时同步淡出。
+  - 菜单选项悬停底色 `accent.opacity(0.65)`，按下或选中态 `accent`，已选图标用 `primary`。
+- **交互与约束**：自动比较上下可视空间决定向上或向下展开，应用 `.snap_to_window()`；键盘焦点下支持 `Space` / `Enter` / `Up` / `Down` 展开、方向键移动高亮、`Enter` / `Space` 确认、`Esc` / `Tab` / 区域外点击关闭；标签超宽截断时自动补充全文 Tooltip。
+
+### 6.3 开关（`win11_switch`）
+
+- **尺寸与结构**：
+  - 整体宽高严格固定为 `40×20px`（`radius = 10px`）；圆点直径严格固定为 **`12px`**（上下与左右初始边距 `4px`，行程 `16px`）。
+  - 禁止在悬停或按下时改变圆点直径或外框尺寸。
+- **状态表**：
+
+| 状态 | 轨道底色 | 轨道描边 | 圆点颜色 | 圆点位移 |
+| :--- | :--- | :--- | :--- | :--- |
+| 关闭·常态 | `transparent` | **`1.1px`** `foreground.opacity(0.62)` | `muted_foreground` | 左端 `x = pad` |
+| 关闭·悬停 | `accent`（`120ms`） | **`1.1px`** `foreground.opacity(0.80)` | `foreground.opacity(0.85)` | 左端 `x = pad` |
+| 关闭·按下 | `secondary_active`（`90ms`） | **`1.1px`** `foreground.opacity(0.80)` | `foreground.opacity(0.85)` | 左端 `x = pad` |
+| 开启·常态 | `primary`（`150ms`） | 同背景色 `primary` | `switch_thumb` | 右端 `x = pad + travel` |
+| 开启·悬停 / 按下 | `primary_hover` / `primary_active` | 同当前背景色 | `switch_thumb` | 右端 `x = pad + travel` |
+| 禁用 | 保持对应态样式 | 保持对应态样式 | 保持对应态样式 | 整体 `opacity(0.45)` |
+
+- **交互与约束**：圆点位移动画使用 `smooth_spring`；挂载 `Role::Switch`、`aria_selected(on)`、`aria_label(...)`；支持左键点击以及 `Space` / `Enter` 切换。
+
+### 6.4 数值步进器（`number_stepper`）
+
+- **尺寸与结构**：外框 `w(rems(8.125)).h_8().pr(px(3.))`（`130×32px`），圆角 `cx.theme().radius`（`5px`），按 `4.4` 节顺序挂载 `contour_fill(button)` -> `ring_highlight(control_highlight)` -> `focus_ring_layer(130ms)`。左侧嵌入无原生框文本输入（`appearance(false).p_0().pl_2p5()`）；右侧放置两个 `26×26px`（`size(px(26.))`）上下调节按钮，构成上/下/右三向 `3px` 均匀内距，点击热区采用 `pointer_feedback`、CAD 等距圆角 `offset_radius(radius, 3.)`（约 `2.34px`）、`accent` 悬停 / `secondary_active` 按下。
+- **交互与约束**：按住增减按钮超过 **`500ms`** 触发连发，连发间隔 **`65ms`**；焦点状态下响应 `Up` / `Down` 方向键及鼠标滚轮 `±1` 步进；输入在聚焦失焦或提交时按上下界及整数步长校正。
+
+### 6.5 文本输入框、数值输入框与滑条
+
+- **通用单行/多行文本输入（`ring_input` / `ring_textarea`）**：
+  - 禁止直接使用 `gpui_kit::Input` / `Textarea` 默认灰框与聚焦外环。**必须**用无原生外观（`.appearance(false).p_0()`）嵌入 `ring_input`（`h_8()`、`px_2p5()`）或 `ring_textarea`（`p_2()`），外层统一绘制 `contour_fill(button)` -> `ring_highlight(control_highlight)` -> `focus_ring_layer(130ms)`；内置清除微按钮圆角使用 `offset_radius(radius, 3.)`。
+- **自绘数值输入框（`number_text`）**：
+  - 单独使用时高 `32px`，配属滑条时高 `28px`；按 `4.4` 节严格顺序构建：`contour_fill` -> `pointer_feedback` -> `ring_highlight` -> `focus_ring_layer(130ms)`；支持 `Enter` 提交、`Esc` 还原、`Ctrl+A` 全选、`Ctrl+V` 粘贴、`Backspace`/`Delete`/左右/`Home`/`End`（含 `Shift` 选区）。
+- **滑条（`win11_slider` / Slider）**：
+  - **禁止**混用组件库默认 `Slider`；必须统一使用自绘双圆滑块。
+  - 热区高 `28px`，`pointer_feedback` 圆角 `cx.theme().radius`（底色 `accent.opacity(0.55)` / `accent`）；两端点击与拖拽边距 `TRACK_INSET` 为 `8px ~ 10px`。
+  - 轨道高 `6px`、圆角 `3px`：底轨 `slider_bar.opacity(0.22)`，已激活进度段 `slider_bar`。
+  - 滑块为同心双圆：外环半径 `8px`（`slider_bar.opacity(0.65)`），内芯半径 `5.5px`（`slider_thumb`）；挂载 `Role::Slider` 与键盘 `Left/Right/Up/Down` 步进支持。
+
+### 6.6 侧边导航栏
+
+- **响应式断点**：视口宽度 `< px(680.)` 自动切换为紧凑宽度 `px(56.)`（仅居中图标 + Tooltip 提示）；`>= px(680.)` 为展开宽度 `px(148.)`（图标 + 单行截断标签，`px_2p5().gap_2()`）。
+- **高亮指示**：采用 `smooth_spring` 驱动滑动高亮胶囊（胶囊高 `rems(2.25)`、行步进 `rems(2.5)`、圆角 `cx.theme().radius`、填充 `cx.theme().sidebar_accent`）。
+- **状态约束**：**已选中导航项的 `hover_fill` 与 `press_fill` 必须为 `cx.theme().transparent`**，禁止在选中胶囊上叠加第二层悬停背景；未选中项悬停为 `sidebar_accent.opacity(0.65)`。图标统一 `18×18px`、描边 `1.5px`（选中态 `primary`，未选中态 `muted_foreground`）。
+
+### 6.7 二级子页与面包屑
+
+- **入口与退出**：禁止用额外弹窗或行内小按钮承载完整子页面；统一使用 `5.4` 节整行 `navigation_row` 进入，且子页底部**禁止**放置孤立的「关闭」按钮。用户点击左上角一级标题、按 `Esc` 键或点击侧边导航即可退出返回。
+- **标题栏排版对齐（强制）**：
+  1. 一级标题（例如「显示」）进入二级页时**坐标位置必须绝对保持不变**，**左侧禁止添加返回箭头**；字体保持 `text_xl().font_weight(FontWeight::SEMIBOLD)`，颜色转为 `muted_foreground`（悬停亮至 `foreground`）表示可点击返回。
+  2. 一级标题与二级标题之间用 `chevron_right`（`10×14px`，线宽 `1.35px`）分隔，外层容器间距对称（`gap_3()`），箭头需纵向居中微调 `.pt(px(1.))` 以匹配大号中文基线。
+- **转场动画**：`> 二级标题` 面包屑从 `-14px`、下方页面内容区从 `-20px ~ -24px` 同步以 **`220ms ease_out_quint`** **向右滑入**。
+
+### 6.8 模态对话框
+
+- **适用范围**：仅限不可逆删除确认或复杂多步弹窗；轻量配置优先使用 `6.7` 节二级子页。
+- **视觉规范**：全屏遮罩 `bg(cx.theme().overlay).occlude().p_5()`；对话框面板背景 `cx.theme().popover`、圆角 `cx.theme().radius_lg`、**无边框描边**、`.shadow_xl()`；入场动画 `160ms ease_out_quint` 附带 `6px` 纵向位移。
+
+---
+
+## 7. 动效与滚动
+
+### 7.1 动效时长参数表
+
+| 交互对象 | 策略 / 时长 | 缓动函数 / 位移参数 |
+| :--- | :--- | :--- |
+| 指针按下反馈 (`press`) | `90ms` | `motion_tokens().easing_move` |
+| 指针悬停反馈 (`hover`) | `120ms` | `motion_tokens().easing_move` |
+| 输入框 / 步进器聚焦框 | `130ms` | `motion_tokens().easing_move` |
+| 下拉菜单弹出 | `140ms` | `ease_out_quint()` · `±4px` 纵向偏移 |
+| 下拉展开边框 / 开关底色混合 | `150ms` | `motion_tokens().easing_move` |
+| 导航文字显隐 / 模态弹窗入场 | `160ms` | 导航走 `easing_move`；弹窗走 `ease_out_quint()` + `6px` 上移 |
+| 同级页面切换 (`entrance`) | `190ms` | `ease_out_quint()` · `6px` 上移 |
+| 条件行展开与折叠 (`expand_progress` / `reveal_row`) | `210ms` | `max_h(max_height * t)` + `opacity(t)` + `-4px * (1 - t)` |
+| 二级子页 / 分段向右滑入 (`slide_entrance`) | `220ms` | `ease_out_quint()` · `-20px ~ -24px`（面包屑 `-14px`） |
+| 开关圆点 / 侧边导航胶囊 | 物理弹簧 | `motion_tokens().spring_move` |
+
+### 7.2 条件显现生命周期
+
+受前置开关控制显隐的关联行，组件挂载条件**必须**为 `expanded || progress > 0.001`，禁止仅按 `expanded` 布尔值卸载，避免收起动画未播放即瞬时消失。展开后控件必须能够在动画结束时接收点击（测试验证详见 `8.2`）。
+
+### 7.3 鼠标滚轮平滑滚动（`SmoothScroll`）
+
+- 必须跳过高精度触控板事件（`event.delta.precise() == true`）并遵守系统动画策略（Win32 `SPI_GETCLIENTAREAANIMATION == 0` 时直接直通原生滚动）。
+- 帧步进公式：`alpha = 1. - (-18. * dt).exp()`（`dt` 钳位在 `[0.001, 0.05]` 秒）；当 `|target - current| < 0.5px` 时直接对齐目标并结束调度循环。
+- 切换一级页面或切换路由视图时，必须调用 `.reset()` 重置滚动目标状态并归零偏移。
+
+---
+
+## 8. 实现约束与验收条件
+
+### 8.1 GPUI 渲染禁令
+
+1. **禁止非对称边框与圆角混用**：禁止对带 `.rounded(...)` 的元素调用 `.border_t_1()` / `.border_b_1()` 等部分边宽方法；GPUI 矩形着色器会在弧角交界处渲染黑色三角伪影与异形斜边。
+2. **禁止常规圆角矩形使用圆形 `quad` 填充或依赖 `.overflow_hidden()` 裁剪**：GPUI 裁剪区域为轴对齐矩形，且 `.bg(...)` + `.rounded*()` / `fill(...).corner_radii(corners)` 均为圆弧角而非连续曲率；卡片瓦片、悬停反馈区、表头与圆角按钮**必须**使用 `ContinuousCorners` / `paint_fill_corners`（禁用在非阴影矩形元素上附带 `.rounded*()`；仅允许无 `.bg(...)` 的 `.shadow_*()` 容器及几何胶囊/圆形使用圆弧 `quad`）。
+3. **禁止使用 `ButtonCustomVariant::color` 绘制常规不透明按钮底色**：组件库会将非零 `color` 与底色做混合且附带圆形 `quad`；`ButtonCustomVariant::new(cx).foreground(fg)` 仅用于将内嵌 `Button` 背景置为全透明并交由外层 `contour_fill` + `pointer_feedback` 渲染。
+4. **禁止单向顶部高光在顶部 20% 处降至透明 `0.0`**：控件下半圈与底边必须保持可辨识的闭合轮廓线（依从 `4.3` 节 Preset B 参数）。
+5. **禁止在 UI 测试中使用物理 `std::thread::sleep` 等待动画**：`gpui-base` 读取测试环境虚拟时钟，测试内等待 `reveal_row` / `transition()` 结束必须使用 `window.executor().advance_clock(Duration::from_millis(...))` 并触发重绘。
+6. **禁止以 `show: false` 创建窗口后绕过 GPUI 直接调用 Win32 `ShowWindow`**：`gpui-windows` 创建底层 `HWND` 时使用 `CW_USEDEFAULT`，并在 `show: false` 时将按 DPI 缩放后的 `window_bounds` 缓存在 `initial_placement`，直到 `window.activate_window()` 才执行 `SetWindowPlacement`；若仅调用原生 `ShowWindow`，窗口将停留在 `CW_USEDEFAULT` 尺寸（约占屏幕宽度 75%）。完成 DWM / Mica 初始化后必须通过 `window.activate_window()` 显式激活显示窗口。
+
+### 8.2 自动化验收门禁
+
+任何符合本规范的代码提交，发布前必须全部通过以下五项检查（前 1、2、5 项静态规则及 `ShowWindow` 告警可直接运行 [scripts/audit.ps1](../scripts/audit.ps1) 验证通过）：
+
+1. **硬编码颜色审计**：扫描除 `theme.rs` 及纯静态常量提示文件外的全部 `.rs` 源码，匹配正则 `\b(rgb|rgba|hsla)\s*\(` 结果必须为 **0 命中**。
+2. **连续曲率审计**：
+   - `paint_fill_corners` 中**禁止**出现 `paint_quad(...).corner_radii(corners)`；
+   - 卡片与圆角控件中**禁止**出现 `.bg(...)` 与 `.rounded*()` 组合；
+   - 扫描 UI `.rounded*(` 仅允许出现在含 `.shadow_*()` 且无 `.bg(...)` 的投影容器及 `ButtonRounded::None` 直角元素上。
+3. **代码格式**：`cargo fmt --check`（工作区为 `cargo fmt --all -- --check`）退出码 `0`。
+4. **单元与渲染测试**：`cargo test --locked` 全量通过，无绕过/跳过关键断言。
+5. **多尺寸布局回归**：至少覆盖标准宽度与紧凑收折断点（如 `< 680px` 与典型桌面宽度）下的控件边界及条件展开可交互测试。
+
+### 8.3 视觉变更编译前预览流程
+
+- **触发条件（必须）**：新建页面或新控件、重排界面布局，或调整视觉参数（圆角、高光/边框宽度、卡片切缝、色彩 Token、CAD 偏移内距、悬停/动效表现）时，修改 Rust 源码与执行实际编译前**必须**先交付一版可交互 HTML/Canvas 预览页，待用户确认后再写入源码并构建。
+- **预览要求**：必须使用与 `4.2` 节一致的三次贝塞尔连续曲率路径及 `offset_radius` 数学公式渲染（禁止仅用普通 CSS `border-radius` 粗略代替），提供深/浅 Mica 与回退主题切换、1× 实景交互（悬停/按下/展开/切换）以及局部放大细节对比（涉及描边或嵌套偏移时需附 3×~4× 放大及法线间距标尺）。
+- **豁免边界**：纯业务/后端逻辑修改、不涉及视觉表现的缺陷修复（例如修复已有 `860 × 720` 窗口未落地激活），或用户明确指令“直接修改并构建”时，允许跳过预览直接编译。
+
+---
+
+## 9. 未列举组件的扩展推导规则
+
+当开发本规范未单独列出细则的新组件或新页面时，必须按以下 6 条规则推导并审查实现：
+
+1. **容器归属**：任何成组配置项必须置于 `card_rows` 中，遵循 `gap(px(1.5))` 切缝与 `10px` 连续曲率外围转角；纯只读信息面板采用 `.rounded(radius_lg).shadow_xs().contour_fill(group_box, f32::from(radius_lg))`（禁止直接 `.bg(group_box).rounded(radius_lg)`）。
+2. **控件尺寸对齐**：放入 `setting_row` 右侧的任意新交互控件，高度必须对齐 `h_8()`（`32px`），或带内嵌轨道时对齐 `28px`；圆角固定选用 `radius`（`5px`），内嵌子微控件圆角通过 `offset_radius(outer, inset)` 保持等距偏移。
+3. **交互反馈一致**：所有可点击表面必须接入 `pointer_feedback` 或 `pointer_feedback_corners`（`hover 120ms` / `press 90ms`），禁止无过渡状态切换或仅靠光标形状变化提示可点击性。
+4. **轮廓与焦点分离**：静态与常态轮廓按 `4.4` 节严格顺序绘制 `contour_fill` -> `pointer_feedback` -> `ring_highlight`；仅在聚焦、编辑或菜单展开时于 `130ms ~ 150ms` 内通过 `focus_ring_layer` 叠加 `1px` `cx.theme().ring` 描边。
+5. **层级与动画匹配**：页面内新建分段面板（非顶级导航切换）向右滑入时使用 `slide_entrance(..., -20. ~ -24.)`；新增浮层（菜单/提示泡/轻量浮窗）统一使用 `popover` 底 + `1px` `border` + `shadow_md()`；阻塞确认层才允许使用无边框 `popover` + `shadow_xl()` + `overlay`。
+6. **无障碍同步**：新建任何自定义 `canvas` 或 `div` 交互控件时，同步补全 `Role`、`focusable()`、`tab_stop(true)`、`aria_label` 与键盘 `Enter` / `Space` / `Esc` 响应，缺失即判定为未完成。
