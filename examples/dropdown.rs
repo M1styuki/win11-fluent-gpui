@@ -323,50 +323,57 @@ impl Dropdowns {
                 let clipped = est_text_w + TRIGGER_LABEL_INSET > width;
                 let tip_label: SharedString = label.clone().into();
 
-                row.when(is_kbd_focused, |d| {
-                    d.child(focus_ring_layer(
-                        (ElementId::from(id), SharedString::from(format!("opt-kbd-{i}"))),
-                        true,
-                        focus_ring,
-                        option_radius,
-                        Duration::from_millis(90),
-                    ))
-                })
-                .on_hover(move |hovered, window, _| {
-                    if *hovered && hover_state.get() != Some((id, i, false)) {
-                        hover_state.set(Some((id, i, false)));
-                        window.refresh();
-                    }
-                })
-                .when(clipped, |d| {
-                    d.tooltip(move |window, cx| {
-                        gpui_kit::component::tooltip::Tooltip::new(tip_label.clone())
-                            .build(window, cx)
+                let row = row
+                    .when(is_kbd_focused, |d| {
+                        d.child(focus_ring_layer(
+                            (ElementId::from(id), SharedString::from(format!("opt-kbd-{i}"))),
+                            true,
+                            focus_ring,
+                            option_radius,
+                            Duration::from_millis(90),
+                        ))
                     })
-                })
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .text_sm()
-                        .text_color(cx.theme().popover_foreground)
-                        .child(label.clone()),
-                )
-                .child(
-                    h_flex()
-                        .size(px(14.))
-                        .flex_shrink_0()
-                        .justify_center()
-                        .items_center()
-                        .when(is_selected, |d| d.child(check_mark(primary))),
-                )
-                .on_click(move |_, window, cx| {
-                    cx.stop_propagation();
-                    state.set(None);
-                    select(i, cx);
-                    window.refresh();
-                })
+                    .when(clipped, |d| {
+                        d.tooltip(move |window, cx| {
+                            gpui_kit::component::tooltip::Tooltip::new(tip_label.clone())
+                                .build(window, cx)
+                        })
+                    })
+                    .child(
+                        div()
+                            .flex_1()
+                            .min_w_0()
+                            .truncate()
+                            .text_sm()
+                            .text_color(cx.theme().popover_foreground)
+                            .child(label.clone()),
+                    )
+                    .child(
+                        h_flex()
+                            .size(px(14.))
+                            .flex_shrink_0()
+                            .justify_center()
+                            .items_center()
+                            .when(is_selected, |d| d.child(check_mark(primary))),
+                    )
+                    .on_click(move |_, window, cx| {
+                        cx.stop_propagation();
+                        state.set(None);
+                        select(i, cx);
+                        window.refresh();
+                    });
+
+                div()
+                    .id((ElementId::from(id), SharedString::from(format!("opt-hover-{i}"))))
+                    .w_full()
+                    .flex_shrink_0()
+                    .on_hover(move |hovered, window, _| {
+                        if *hovered && hover_state.get() != Some((id, i, false)) {
+                            hover_state.set(Some((id, i, false)));
+                            window.refresh();
+                        }
+                    })
+                    .child(row)
             });
 
             let state_out = self.opened.clone();
