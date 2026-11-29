@@ -25,7 +25,7 @@ pub fn animated_chevron(id: impl Into<ElementId>, color: Hsla, up: bool) -> impl
     let id: ElementId = id.into();
     canvas(
         move |_, window, cx| {
-            let duration = Duration::from_millis(170);
+            let duration = Duration::from_millis(150);
             smooth_value(
                 (id.clone(), "chevron"),
                 if up { 1. } else { 0. },
@@ -254,7 +254,7 @@ impl Dropdowns {
                 is_open,
                 open_border,
                 radius,
-                Duration::from_millis(150),
+                Duration::from_millis(140),
             ))
             .child(
                 canvas(
@@ -553,7 +553,7 @@ impl Dropdowns {
                                 .child(Scrollbar::vertical(&self.scroll))
                                 .with_animation(
                                     SharedString::from(format!("{id}-open")),
-                                    Animation::new(Duration::from_millis(160))
+                                    Animation::new(Duration::from_millis(140))
                                         .with_easing(ease_out_cubic),
                                     move |menu, t| {
                                         let dy = if above { 10. } else { -10. };

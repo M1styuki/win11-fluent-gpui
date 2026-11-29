@@ -252,8 +252,8 @@ linear_gradient(
   - 弹出菜单：高受视口空间与最大 `300px`（或 `rems(21.)`）双重限制；容器采用 `.rounded(cx.theme().radius_lg).contour(Some(popover), Some(border), popup_radius).shadow_md()`；四周内边距固定 `5px`（`MENU_PADDING = 5.`），选项行高 `28px ~ 30px`、行间 `3px`、距触发器间隙 `4px ~ 7px`、选项高亮圆角必须通过 `offset_radius(popup_radius, 5.)`（约 `5.56px`）计算以保证与外框 `10px` 连续曲率严格等距。
 - **状态表与组合规则（互斥单层底色）**：
   - 触发器底色与高光同 `6.1`；可点击项数量为 `0` 时整控件 `opacity(0.45)` 且禁止展开。
-  - 展开态触发器停用 `pointer_feedback`，并在 `150ms` 内通过 `focus_ring_layer` 绘制 `1px` `cx.theme().ring` 边框；关闭时同步淡出。
-  - 弹出与收起动画：展开 **`160ms ease_out_cubic`**（附带 `max_h` 从 `28% → 100%` 高度裁切展开、触发边锚定与 `±10px` 位移）；关闭时保留 **`110ms ease_in_out_cubic`** 非阻塞淡出收拢（`0 → ∓6px` + `max_h 100% → 75%`，退场不拦截鼠标点击与调试边界，连续点击可立即开启另一菜单）。
+  - 展开态触发器停用 `pointer_feedback`，并在 `140ms` 内通过 `focus_ring_layer` 绘制 `1px` `cx.theme().ring` 边框；关闭时同步淡出。
+  - 弹出与收起动画：展开 **`140ms ease_out_cubic`**（附带 `max_h` 从 `28% → 100%` 高度裁切展开、触发边锚定与 `±10px` 位移）；关闭时保留 **`110ms ease_in_out_cubic`** 非阻塞淡出收拢（`0 → ∓6px` + `max_h 100% → 75%`，退场不拦截鼠标点击与调试边界，连续点击可立即开启另一菜单）。
   - **选项行三维状态严格分离**：
     1. **已选中（Selected）**：仅由固定在每行最右侧 `14×14px` 占位槽中的 `primary` 勾选图标表达（未选中行仍保留等宽占位，禁止导致文本跳动）。
     2. **当前指向（Hover / Active）**：鼠标 `.on_hover` 与键盘方向键共用同一个当前指向索引 `active_index`；命中该行时仅绘制**单层**连续曲率 `contour_fill(accent, option_radius)`（禁止在底色之上再叠加第二层 `pointer_feedback` 造成亮度翻倍）；非指向行挂载 `pointer_feedback(..., accent.opacity(0.65), accent, option_radius)`。
@@ -265,19 +265,19 @@ linear_gradient(
 
 - **尺寸与结构**：
   - 整体宽高严格固定为 `40×20px`（`radius = 10px`）；圆点常态直径严格固定为 **`12px`**（上下与左右初始边距 `4px`，行程 `16px`）。
-  - 禁止在悬停时改变圆点或外框尺寸；仅在左键按住未松手时允许圆点沿轨道方向轻微拉伸 `12px → 15.5px`（`120ms` 内缩锚定），松手回弹滑动。
+  - 禁止在悬停时改变圆点或外框尺寸；仅在左键按住未松手时允许圆点沿轨道方向轻微拉伸 `12px → 15.5px`（`110ms` 内缩锚定），松手回弹滑动。
 - **状态表**：
 
 | 状态 | 轨道底色 | 轨道描边 | 圆点颜色 | 圆点位移 / 形态 |
 | :--- | :--- | :--- | :--- | :--- |
 | 关闭·常态 | `transparent` | **`1.1px`** `foreground.opacity(0.62)` | `muted_foreground` | 左端 `x = pad` |
-| 关闭·悬停 | `accent`（`140ms`） | **`1.1px`** `foreground.opacity(0.80)` | `foreground.opacity(0.85)` | 左端 `x = pad` |
-| 关闭·按下 | `secondary_active`（`100ms`） | **`1.1px`** `foreground.opacity(0.80)` | `foreground.opacity(0.85)` | 左端 `x = pad`，`12→15.5px` 微拉 |
-| 开启·常态 | `primary`（`200ms`） | 同背景色 `primary` | `switch_thumb` | 右端 `x = pad + travel` |
+| 关闭·悬停 | `accent`（`130ms`） | **`1.1px`** `foreground.opacity(0.80)` | `foreground.opacity(0.85)` | 左端 `x = pad` |
+| 关闭·按下 | `secondary_active`（`90ms`） | **`1.1px`** `foreground.opacity(0.80)` | `foreground.opacity(0.85)` | 左端 `x = pad`，`12→15.5px` 微拉 |
+| 开启·常态 | `primary`（`190ms`） | 同背景色 `primary` | `switch_thumb` | 右端 `x = pad + travel` |
 | 开启·悬停 / 按下 | `primary_hover` / `primary_active` | 同当前背景色 | `switch_thumb` | 右端内缩 anchors，`12→15.5px` 微拉 |
-| 禁用 | 保持对应态样式 | 保持对应态样式 | 保持对应态样式 | 整体 `160ms` 平滑渐变至 `opacity(0.45)` |
+| 禁用 | 保持对应态样式 | 保持对应态样式 | 保持对应态样式 | 整体 `150ms` 平滑渐变至 `opacity(0.45)` |
 
-- **交互与约束**：圆点位移动画使用 `smooth_switch_spring`（`250ms`，阻尼比 `0.85`）；挂载 `Role::Switch`、`aria_selected(on)`、`aria_label(...)`；支持左键点击以及 `Space` / `Enter` 切换。
+- **交互与约束**：圆点位移动画使用 `smooth_switch_spring`（`240ms`，阻尼比 `0.85`）；挂载 `Role::Switch`、`aria_selected(on)`、`aria_label(...)`；支持左键点击以及 `Space` / `Enter` 切换。
 
 ### 6.4 数值步进器（`number_stepper`）
 
@@ -337,21 +337,21 @@ linear_gradient(
 
 | 交互对象 | 入场 / 触发时长 | 退场 / 收起时长 | 缓动函数 / 位移参数 |
 | :--- | :--- | :--- | :--- |
-| 指针按下反馈 (`press`) | `110ms`（开关 `100ms`） | `110ms`（开关 `100ms`） | `ease_out_cubic` |
-| 指针悬停反馈 (`hover`) | `160ms`（开关 `140ms`） | `160ms`（开关 `140ms`） | `ease_out_cubic`（按钮 / 行 / 输入外框 / 步进器 / 开关） |
-| 禁用态透明度渐变 (`enabled ↔ 0.45`) | `180ms`（开关 `160ms`） | `180ms`（开关 `160ms`） | `ease_out_cubic` |
+| 指针按下反馈 (`press`) | `110ms`（开关 `90ms`） | `110ms`（开关 `90ms`） | `ease_out_cubic` |
+| 指针悬停反馈 (`hover`) | `160ms`（开关 `130ms`） | `160ms`（开关 `130ms`） | `ease_out_cubic`（按钮 / 行 / 输入外框 / 步进器 / 开关） |
+| 禁用态透明度渐变 (`enabled ↔ 0.45`) | `180ms`（开关 `150ms`） | `180ms`（开关 `150ms`） | `ease_out_cubic` |
 | 输入框 / 步进器聚焦框 / 状态提示条 | `130ms` / `210ms` | `160ms`（提示条） | `ease_out_cubic` · 提示条 `+8px` |
 | 悬浮轻提示 (`Toast` · `floating_toast`) | `200ms` | `160ms` | `ease_out_cubic` · 底部居中 `+10px` 上浮，常规 `3.0s` / 错误 `4.5s` 自动消失 |
-| 下拉菜单弹出与收起 | `160ms` | `110ms`（非阻塞退场） | `ease_out_cubic` 展开 `max_h(28%→100%)` + `±10px`；`ease_in_out_cubic` 收拢 `max_h(100%→75%)` + `∓6px` |
+| 下拉菜单弹出与收起 | `140ms` | `110ms`（非阻塞退场） | `ease_out_cubic` 展开 `max_h(28%→100%)` + `±10px`；`ease_in_out_cubic` 收拢 `max_h(100%→75%)` + `∓6px` |
 | 滑块点击滑移 / 内芯微扩 (`5.5→6.5px`) | `190ms` / `160ms` | `190ms` / `160ms` | `ease_out_cubic`（`MouseMove` 主动拖动后 `0ms` 跟手） |
-| 下拉展开边框 / 箭头旋转 / 开关底色混合 | `150ms` / `170ms` / `200ms` | `100ms` / `170ms` / `200ms` | `ease_out_cubic` |
-| 开关圆点按住微拉 (`12→15.5px`) | `120ms` | `120ms` | `ease_out_cubic`（开启态向内缩 anchor） |
+| 下拉展开边框 / 箭头旋转 / 开关底色混合 | `140ms` / `150ms` / `190ms` | `100ms` / `150ms` / `190ms` | `ease_out_cubic` |
+| 开关圆点按住微拉 (`12→15.5px`) | `110ms` | `110ms` | `ease_out_cubic`（开启态向内缩 anchor） |
 | 同级页面切换 (`entrance`) | `190ms` | — | `ease_out_cubic` · `12px` 上移 |
 | 模态弹窗及遮罩 | `250ms`（遮罩 `220ms`） | `180ms`（非阻塞淡出） | `ease_out_cubic` · 遮罩 `overlay.opacity(alpha)` + `16px` 上移 |
 | 侧边栏折叠 (`148px ↔ 56px`) | `200ms` | `200ms` | `ease_out_cubic` + 导航标签透明度渐变 |
 | 条件行展开与折叠 (`expand_progress` / `reveal_row`) | `260ms` | `210ms` | `ease_out_cubic` · `max_h(max_height * t)` + `opacity(t)` + `-8px * (1 - t)` |
 | 二级子页滑入 / 滑回 (`slide_entrance` / `slide_return`) | `220ms` | `180ms` | `ease_out_cubic` · `-28px` 进 / `+24px` 回（面包屑 `210ms` `-20px`） |
-| 开关圆点 / 侧边导航胶囊 | 物理弹簧 | 物理弹簧 | 开关 `smooth_switch_spring`（`250ms`, `0.85`）；导航 `smooth_spring`（`220ms`, `0.90`） |
+| 开关圆点 / 侧边导航胶囊 | 物理弹簧 | 物理弹簧 | 开关 `smooth_switch_spring`（`240ms`, `0.85`）；导航 `smooth_spring`（`220ms`, `0.90`） |
 
 ### 7.2 条件显现生命周期
 
