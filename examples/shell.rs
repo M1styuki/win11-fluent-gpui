@@ -165,7 +165,7 @@ pub fn titlebar(
         )
 }
 
-/// Smoothly collapsible left navigation rail (`< 680px -> 56px` over `250ms`) with spring pill.
+/// Smoothly collapsible left navigation rail (`< 680px -> 56px` over `200ms`) with spring pill.
 pub fn sidebar_nav(
     viewport_width: Pixels,
     active_index: usize,
@@ -177,7 +177,7 @@ pub fn sidebar_nav(
     let nav_w = px(smooth_value(
         "sidebar-width",
         f32::from(sidebar_width(viewport_width)),
-        Duration::from_millis(250),
+        Duration::from_millis(200),
         window,
         cx,
     ));
@@ -307,7 +307,7 @@ pub fn page_header(title: &'static str, extra: Option<AnyElement>, cx: &App) -> 
 }
 
 /// Drill-down breadcrumb header: keeps `parent_title` in identical coordinates (no left
-/// back arrow) and slides `> child_title` in from `-20px` over `260ms ease_out_cubic`.
+/// back arrow) and slides `> child_title` in from `-20px` over `210ms ease_out_cubic`.
 pub fn subpage_breadcrumb_header(
     parent_title: &'static str,
     child_title: &'static str,
@@ -359,7 +359,7 @@ pub fn subpage_breadcrumb_header(
         )
         .with_animation(
             SharedString::from(format!("subpage-crumb-{subpage_key}")),
-            Animation::new(Duration::from_millis(260)).with_easing(ease_out_cubic),
+            Animation::new(Duration::from_millis(210)).with_easing(ease_out_cubic),
             |d, t| d.opacity(t).left(px(-20. * (1. - t))),
         );
 

@@ -346,12 +346,12 @@ linear_gradient(
 | 滑块点击滑移 / 内芯微扩 (`5.5→6.5px`) | `190ms` / `160ms` | `190ms` / `160ms` | `ease_out_cubic`（`MouseMove` 主动拖动后 `0ms` 跟手） |
 | 下拉展开边框 / 箭头旋转 / 开关底色混合 | `175ms` / `190ms` / `175ms` | `110ms` / `190ms` / `175ms` | `ease_out_cubic` |
 | 开关圆点按住微拉 (`12→15.5px`) | `105ms` | `105ms` | `ease_out_cubic`（开启态向内缩 anchor） |
-| 同级页面切换 (`entrance`) | `240ms` | — | `ease_out_cubic` · `12px` 上移 |
+| 同级页面切换 (`entrance`) | `190ms` | — | `ease_out_cubic` · `12px` 上移 |
 | 模态弹窗及遮罩 | `250ms`（遮罩 `220ms`） | `180ms`（非阻塞淡出） | `ease_out_cubic` · 遮罩 `overlay.opacity(alpha)` + `16px` 上移 |
-| 侧边栏折叠 (`148px ↔ 56px`) | `250ms` | `250ms` | `ease_out_cubic` + 导航标签透明度渐变 |
+| 侧边栏折叠 (`148px ↔ 56px`) | `200ms` | `200ms` | `ease_out_cubic` + 导航标签透明度渐变 |
 | 条件行展开与折叠 (`expand_progress` / `reveal_row`) | `260ms` | `210ms` | `ease_out_cubic` · `max_h(max_height * t)` + `opacity(t)` + `-8px * (1 - t)` |
-| 二级子页滑入 / 滑回 (`slide_entrance` / `slide_return`) | `270ms` | `230ms` | `ease_out_cubic` · `-28px` 进 / `+24px` 回（面包屑 `260ms` `-20px`） |
-| 开关圆点 / 侧边导航胶囊 | 物理弹簧 | 物理弹簧 | 开关 `smooth_switch_spring`（`220ms`, `0.85`）；导航 `spring_move` |
+| 二级子页滑入 / 滑回 (`slide_entrance` / `slide_return`) | `215ms` | `185ms` | `ease_out_cubic` · `-28px` 进 / `+24px` 回（面包屑 `210ms` `-20px`） |
+| 开关圆点 / 侧边导航胶囊 | 物理弹簧 | 物理弹簧 | 开关 `smooth_switch_spring`（`220ms`, `0.85`）；导航 `smooth_spring`（`220ms`, `0.90`） |
 
 ### 7.2 条件显现生命周期
 
