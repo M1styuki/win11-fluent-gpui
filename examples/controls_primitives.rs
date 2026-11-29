@@ -1,4 +1,4 @@
-use super::motion::{pointer_feedback, pointer_feedback_corners, smooth_switch_spring, smooth_value};
+use super::motion::{pointer_feedback, pointer_feedback_corners, smooth_value};
 use super::shape::{ContinuousCorners as _, HighlightRing};
 use gpui_kit::component::{
     ActiveTheme as _,
@@ -292,12 +292,13 @@ pub fn win11_switch(
                         window,
                         cx,
                     );
-                    let slide = f32::from(smooth_switch_spring(
+                    let slide = smooth_value(
                         (slide_id.clone(), "sw-slide"),
-                        px(if on { 100. } else { 0. }),
+                        if on { 1. } else { 0. },
+                        Duration::from_millis(190),
                         window,
                         cx,
-                    )) / 100.;
+                    );
                     let on_mix = smooth_value(
                         (on_id.clone(), "sw-on"),
                         if on { 1. } else { 0. },

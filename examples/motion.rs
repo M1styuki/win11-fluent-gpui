@@ -51,18 +51,6 @@ pub fn smooth_spring(
     spring(id, target, policy, window, cx)
 }
 
-pub fn smooth_switch_spring(
-    id: impl Into<TransitionId>,
-    target: Pixels,
-    window: &mut Window,
-    cx: &mut App,
-) -> Pixels {
-    let policy = Spring::new(Duration::from_millis(240))
-        .with_damping(0.85)
-        .with_epsilon(0.1);
-    spring(id, target, policy, window, cx)
-}
-
 #[derive(Default, Clone, Copy)]
 struct PointerState {
     hovered: bool,
