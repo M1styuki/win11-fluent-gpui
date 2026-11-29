@@ -40,6 +40,7 @@
 2. **窗口外轮廓**：设置 `DWMWA_WINDOW_CORNER_PREFERENCE` 为 `DWMWCP_ROUND`。
 3. **沉浸式深浅模式**：随主题模式切换同步更新 `DWMWA_USE_IMMERSIVE_DARK_MODE`（深色为 `1`，浅色为 `0`）。
 4. **系统按钮剥离**：从 `GWL_STYLE` 移除 `WS_SYSMENU`，并调用 `SetWindowPos(..., SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE)` 提交变更，防止 DWM 在自绘标题栏下方叠加绘制系统原生 `─ □ ×` 按钮。
+5. **窗口最小尺寸护栏**：所有应用主窗体与独立二级配置窗口**必须**在 `WindowOptions` 中显式设置 `window_min_size`（推荐桌面控制面板不低于 `540×460` / 主翻译窗不低于 `560×240`、独立设置窗不低于 `600×460`），并在读取与持久化几何边界时按同一最小值钳位，防止用户缩过窄导致内部控件或工具栏被挤出视口。
 
 ### 2.2 自绘标题栏
 
@@ -288,6 +289,7 @@ linear_gradient(
 
 - **通用单行/多行文本输入（`ring_input` / `ring_textarea`）**：
   - 禁止直接使用 `gpui_kit::Input` / `Textarea` 默认灰框与聚焦外环。**必须**用无原生外观（`.appearance(false).p_0()`）嵌入 `ring_input`（`h_8()`、`px_2p5()`）或 `ring_textarea`（`p_2()`），外层统一绘制 `contour_fill(button)` -> `pointer_feedback(button_hover, transparent)`（仅未聚焦态 `160ms` 外框悬停）-> `ring_highlight(control_highlight)` -> `focus_ring_layer(130ms)`；内置清除微按钮圆角使用 `offset_radius(radius, 3.)`。
+  - **占位符完整可见与工具栏防挤压**：输入框的 `min_w` / `max_w`（或固定 `w`）必须预留完整 `placeholder` 文案 + 前置图标 + 左右内边距 + 右侧清除微按钮的冗余空间（禁止截断暗色提示词）；当搜索框与分页、筛选器、操作按钮处于同一工具栏时，必须采用 `flex_wrap()` 两组折叠排版，确保缩至 `window_min_size` 最小宽度时工具栏自动换行，绝不挤压搜索框或将右侧按钮挤出视口。
 - **自绘数值输入框（`number_text`）**：
   - 单独使用时高 `32px`，配属滑条时高 `28px`；按 `4.4` 节严格顺序构建：`contour_fill` -> `pointer_feedback` -> `ring_highlight` -> `focus_ring_layer(130ms)`；支持 `Enter` 提交、`Esc` 还原、`Ctrl+A` 全选、`Ctrl+V` 粘贴、`Backspace`/`Delete`/左右/`Home`/`End`（含 `Shift` 选区）。
 - **滑条（`win11_slider` / Slider）**：
@@ -298,7 +300,7 @@ linear_gradient(
 
 ### 6.6 侧边导航栏
 
-- **响应式断点与平滑折叠**：视口宽度 `< px(680.)` 自动切换为紧凑宽度 `px(56.)`（仅居中图标 + Tooltip 提示）；`>= px(680.)` 为展开宽度 `px(148.)`（图标 + 单行截断标签，`px_2p5().gap_2()`）。侧栏宽度变更支持 **`250ms`** 平滑过渡与文字标签同步渐隐。
+- **响应式断点与平滑折叠**：视口宽度 `< px(680.)` 自动切换为紧凑宽度 `px(56.)`（仅居中图标 + Tooltip 提示）；`>= px(680.)` 为展开宽度 `px(148.)`（图标 + 单行截断标签，`px_2p5().gap_2()`）。侧栏宽度变更支持 **`200ms`** 平滑过渡与文字标签同步渐隐。
 - **高亮指示**：采用 `smooth_spring` 驱动滑动高亮胶囊（胶囊高 `rems(2.25)`、行步进 `rems(2.5)`、圆角 `cx.theme().radius`、填充 `cx.theme().sidebar_accent`）。
 - **状态约束**：**已选中导航项的 `hover_fill` 与 `press_fill` 必须为 `cx.theme().transparent`**，禁止在选中胶囊上叠加第二层悬停背景；未选中项悬停为 `sidebar_accent.opacity(0.65)`。图标统一 `18×18px`、描边 `1.5px`（选中态 `primary`，未选中态 `muted_foreground`）。
 
