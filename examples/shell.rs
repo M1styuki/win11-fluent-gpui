@@ -1,6 +1,7 @@
 use super::dropdown::chevron_right;
 use super::motion::{pointer_feedback, smooth_spring, smooth_value};
 use super::shape::{ContinuousCorners as _, paint_fill};
+use gpui_kit::base::animation::ease_out_cubic;
 use gpui_kit::component::{
     ActiveTheme as _, Icon, Root,
     button::{Button, ButtonCustomVariant, ButtonRounded, ButtonVariants as _},
@@ -11,7 +12,7 @@ use gpui_kit::{
     FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Pixels,
     Render, Role, SharedString, StatefulInteractiveElement as _, Styled as _, TitlebarOptions,
     Window, WindowBackgroundAppearance, WindowBounds, WindowControlArea, WindowDecorations,
-    WindowOptions, canvas, div, ease_out_quint, point, prelude::FluentBuilder as _, px, rems, size,
+    WindowOptions, canvas, div, point, prelude::FluentBuilder as _, px, rems, size,
 };
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::time::Duration;
@@ -164,7 +165,7 @@ pub fn titlebar(
         )
 }
 
-/// Smoothly collapsible left navigation rail (`< 680px -> 56px` over `170ms`) with spring pill.
+/// Smoothly collapsible left navigation rail (`< 680px -> 56px` over `250ms`) with spring pill.
 pub fn sidebar_nav(
     viewport_width: Pixels,
     active_index: usize,
@@ -176,7 +177,7 @@ pub fn sidebar_nav(
     let nav_w = px(smooth_value(
         "sidebar-width",
         f32::from(sidebar_width(viewport_width)),
-        Duration::from_millis(170),
+        Duration::from_millis(250),
         window,
         cx,
     ));
@@ -306,7 +307,7 @@ pub fn page_header(title: &'static str, extra: Option<AnyElement>, cx: &App) -> 
 }
 
 /// Drill-down breadcrumb header: keeps `parent_title` in identical coordinates (no left
-/// back arrow) and slides `> child_title` in from `-12px` over `175ms ease_out_quint`.
+/// back arrow) and slides `> child_title` in from `-20px` over `260ms ease_out_cubic`.
 pub fn subpage_breadcrumb_header(
     parent_title: &'static str,
     child_title: &'static str,
@@ -358,8 +359,8 @@ pub fn subpage_breadcrumb_header(
         )
         .with_animation(
             SharedString::from(format!("subpage-crumb-{subpage_key}")),
-            Animation::new(Duration::from_millis(175)).with_easing(ease_out_quint()),
-            |d, t| d.opacity(t).left(px(-12. * (1. - t))),
+            Animation::new(Duration::from_millis(260)).with_easing(ease_out_cubic),
+            |d, t| d.opacity(t).left(px(-20. * (1. - t))),
         );
 
     v_flex()
@@ -374,7 +375,7 @@ pub fn subpage_breadcrumb_header(
 }
 
 /// Destructive confirmation modal: borderless `popover` + `radius_lg` + `shadow_xl`
-/// with synced overlay fade (`150ms` enter / `100ms` non-blocking exit).
+/// with synced overlay fade (`250ms` enter / `180ms` non-blocking exit).
 pub fn modal_dialog(
     id: &'static str,
     open: bool,
@@ -385,7 +386,7 @@ pub fn modal_dialog(
     let alpha = smooth_value(
         (ElementId::from(id), "modal-vis"),
         if open { 1. } else { 0. },
-        Duration::from_millis(if open { 150 } else { 100 }),
+        Duration::from_millis(if open { 250 } else { 180 }),
         window,
         cx,
     );
@@ -405,7 +406,7 @@ pub fn modal_dialog(
         .flex()
         .items_center()
         .justify_center()
-        .bg(overlay.opacity(overlay.a * alpha))
+        .bg(overlay.opacity(alpha))
         .child(
             v_flex()
                 .id((ElementId::from(id), "body"))
@@ -414,7 +415,7 @@ pub fn modal_dialog(
                 .max_w(rems(24.))
                 .p_5()
                 .opacity(alpha)
-                .top(px(4. * (1. - alpha)))
+                .top(px(16. * (1. - alpha)))
                 .text_color(cx.theme().popover_foreground)
                 .rounded(cx.theme().radius_lg)
                 .contour_fill(cx.theme().popover, radius)
@@ -424,7 +425,7 @@ pub fn modal_dialog(
         .into_any_element()
 }
 
-/// Inline status banner with `130ms` `+3px` entrance and `95ms` fade-out.
+/// Inline status banner with `210ms` `+8px` entrance and `160ms` fade-out.
 pub fn status_banner(
     id: &'static str,
     visible: bool,
@@ -436,7 +437,7 @@ pub fn status_banner(
     let alpha = smooth_value(
         (ElementId::from(id), "banner-vis"),
         if visible { 1. } else { 0. },
-        Duration::from_millis(if visible { 130 } else { 95 }),
+        Duration::from_millis(if visible { 210 } else { 160 }),
         window,
         cx,
     );
@@ -456,7 +457,7 @@ pub fn status_banner(
         .px_3p5()
         .py_2()
         .opacity(alpha)
-        .top(px(3. * (1. - alpha)))
+        .top(px(8. * (1. - alpha)))
         .text_xs()
         .text_color(fg)
         .contour(Some(cx.theme().group_box), Some(cx.theme().border), radius)

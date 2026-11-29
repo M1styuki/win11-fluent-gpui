@@ -1,12 +1,13 @@
 use super::controls_primitives::control_highlight;
 use super::motion::{pointer_feedback, smooth_value};
 use super::shape::{ContinuousCorners as _, focus_ring_layer, offset_radius};
+use gpui_kit::base::animation::{ease_in_out_cubic, ease_out_cubic};
 use gpui_kit::component::{ActiveTheme as _, h_flex, scroll::Scrollbar, v_flex};
 use gpui_kit::{
-    Animation, AnimationExt as _, AnyElement, App, Bounds, ElementId, Hsla,
+    Anchor, Animation, AnimationExt as _, AnyElement, App, Bounds, ElementId, Hsla,
     InteractiveElement as _, IntoElement, KeyDownEvent, MouseButton, ParentElement as _, PathBuilder,
-    Pixels, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
-    anchored, canvas, deferred, div, ease_out_quint, point, prelude::FluentBuilder as _, px,
+    Pixels, Point, ScrollHandle, SharedString, StatefulInteractiveElement as _, Styled as _, Window,
+    anchored, canvas, deferred, div, point, prelude::FluentBuilder as _, px,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -24,7 +25,7 @@ pub fn animated_chevron(id: impl Into<ElementId>, color: Hsla, up: bool) -> impl
     let id: ElementId = id.into();
     canvas(
         move |_, window, cx| {
-            let duration = cx.theme().motion_tokens().duration_normal;
+            let duration = Duration::from_millis(240);
             smooth_value(
                 (id.clone(), "chevron"),
                 if up { 1. } else { 0. },
@@ -125,7 +126,8 @@ pub fn popup_space(
 #[derive(Clone)]
 struct ClosingDropdown {
     id: &'static str,
-    origin: gpui_kit::Point<Pixels>,
+    above: bool,
+    anchor_origin: Point<Pixels>,
     max_height: Pixels,
     width: f32,
     items: Vec<(String, bool, bool)>,
@@ -160,7 +162,7 @@ fn snapshot_close(
     }
     let (above, max_height) = popup_space(trigger, viewport_height, count);
     let y = if above {
-        trigger.origin.y - px(4.) - max_height
+        trigger.origin.y - px(4.)
     } else {
         trigger.bottom() + px(4.)
     };
@@ -173,7 +175,8 @@ fn snapshot_close(
         .collect();
     *closing_cell.borrow_mut() = Some(ClosingDropdown {
         id,
-        origin: point(trigger.origin.x, y),
+        above,
+        anchor_origin: point(trigger.origin.x, y),
         max_height,
         width,
         items,
@@ -251,7 +254,7 @@ impl Dropdowns {
                 is_open,
                 open_border,
                 radius,
-                Duration::from_millis(150),
+                Duration::from_millis(220),
             ))
             .child(
                 canvas(
@@ -373,10 +376,10 @@ impl Dropdowns {
             && let Some(trigger_bounds) = self.bounds.borrow().get(id).copied()
         {
             let (above, max_height) = popup_space(trigger_bounds, window.viewport_size().height, count);
-            let y = if above {
-                trigger_bounds.origin.y - px(4.) - max_height
+            let (anchor, y) = if above {
+                (Anchor::BottomLeft, trigger_bounds.origin.y - px(4.))
             } else {
-                trigger_bounds.bottom() + px(4.)
+                (Anchor::TopLeft, trigger_bounds.bottom() + px(4.))
             };
             let accent = cx.theme().accent;
             let primary = cx.theme().primary;
@@ -438,7 +441,7 @@ impl Dropdowns {
                             true,
                             focus_ring,
                             option_radius,
-                            Duration::from_millis(90),
+                            Duration::from_millis(140),
                         ))
                     })
                     .when(clipped, |d| {
@@ -502,6 +505,7 @@ impl Dropdowns {
             control = control.child(
                 deferred(
                     anchored()
+                        .anchor(anchor)
                         .position(point(trigger_bounds.origin.x, y))
                         .snap_to_window_with_margin(px(4.))
                         .child(
@@ -511,6 +515,7 @@ impl Dropdowns {
                                 .w(px(width))
                                 .max_h(max_height)
                                 .p(px(MENU_PADDING))
+                                .overflow_hidden()
                                 .rounded(cx.theme().radius_lg)
                                 .contour(
                                     Some(cx.theme().popover),
@@ -548,11 +553,13 @@ impl Dropdowns {
                                 .child(Scrollbar::vertical(&self.scroll))
                                 .with_animation(
                                     SharedString::from(format!("{id}-open")),
-                                    Animation::new(Duration::from_millis(115))
-                                        .with_easing(ease_out_quint()),
+                                    Animation::new(Duration::from_millis(230))
+                                        .with_easing(ease_out_cubic),
                                     move |menu, t| {
-                                        let dy = if above { 3. } else { -3. };
-                                        menu.opacity(t).top(px(dy * (1. - t)))
+                                        let dy = if above { 10. } else { -10. };
+                                        menu.opacity(t)
+                                            .top(px(dy * (1. - t)))
+                                            .max_h(max_height * (0.28 + 0.72 * t))
                                     },
                                 ),
                         ),
@@ -564,11 +571,14 @@ impl Dropdowns {
                 .closing
                 .borrow()
                 .as_ref()
-                .is_some_and(|c| c.id == id && c.started.elapsed() >= Duration::from_millis(90));
+                .is_some_and(|c| c.id == id && c.started.elapsed() >= Duration::from_millis(170));
             if expired {
                 *self.closing.borrow_mut() = None;
             }
             if let Some(closing) = self.closing.borrow().as_ref().filter(|c| c.id == id) {
+                if closing.started.elapsed() >= Duration::from_millis(160) {
+                    window.request_animation_frame();
+                }
                 let accent = cx.theme().accent;
                 let primary = cx.theme().primary;
                 let option_radius = offset_radius(popup_radius, MENU_PADDING);
@@ -601,10 +611,18 @@ impl Dropdowns {
                                 .when(*is_sel, |d| d.child(check_mark(primary))),
                         )
                 });
+                let close_anchor = if closing.above {
+                    Anchor::BottomLeft
+                } else {
+                    Anchor::TopLeft
+                };
+                let close_max_h = closing.max_height;
+                let close_dy = if closing.above { 6. } else { -6. };
                 control = control.child(
                     deferred(
                         anchored()
-                            .position(closing.origin)
+                            .anchor(close_anchor)
+                            .position(closing.anchor_origin)
                             .snap_to_window_with_margin(px(4.))
                             .child(
                                 v_flex()
@@ -623,9 +641,13 @@ impl Dropdowns {
                                     .child(v_flex().gap(px(ITEM_GAP)).children(fade_rows))
                                     .with_animation(
                                         SharedString::from(format!("{id}-close-{}", closing.seq)),
-                                        Animation::new(Duration::from_millis(85))
-                                            .with_easing(ease_out_quint()),
-                                        |menu, t| menu.opacity(1. - t),
+                                        Animation::new(Duration::from_millis(160))
+                                            .with_easing(ease_in_out_cubic),
+                                        move |menu, t| {
+                                            menu.opacity(1. - t)
+                                                .top(px(close_dy * t))
+                                                .max_h(close_max_h * (1. - 0.25 * t))
+                                        },
                                     ),
                             ),
                     )

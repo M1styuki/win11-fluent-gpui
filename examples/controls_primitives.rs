@@ -274,21 +274,21 @@ pub fn win11_switch(
                     let hover = smooth_value(
                         (hover_id.clone(), "hover"),
                         if enabled && s.hovered { 1. } else { 0. },
-                        Duration::from_millis(100),
+                        Duration::from_millis(160),
                         window,
                         cx,
                     );
                     let press = smooth_value(
                         (press_id.clone(), "press"),
                         if enabled && s.pressed { 1. } else { 0. },
-                        Duration::from_millis(75),
+                        Duration::from_millis(110),
                         window,
                         cx,
                     );
                     let stretch = smooth_value(
                         (stretch_id.clone(), "sw-stretch"),
                         if enabled && s.pressed { 1. } else { 0. },
-                        Duration::from_millis(90),
+                        Duration::from_millis(130),
                         window,
                         cx,
                     );
@@ -301,14 +301,14 @@ pub fn win11_switch(
                     let on_mix = smooth_value(
                         (on_id.clone(), "sw-on"),
                         if on { 1. } else { 0. },
-                        Duration::from_millis(150),
+                        Duration::from_millis(220),
                         window,
                         cx,
                     );
                     let en_alpha = smooth_value(
                         (en_id.clone(), "sw-en"),
                         if enabled { 1. } else { 0.45 },
-                        Duration::from_millis(120),
+                        Duration::from_millis(180),
                         window,
                         cx,
                     );
@@ -335,7 +335,7 @@ pub fn win11_switch(
                     ));
 
                     let thumb_d = 12.;
-                    let thumb_w = thumb_d + 3. * stretch;
+                    let thumb_w = thumb_d + 3.5 * stretch;
                     let pad = (f32::from(bounds.size.height) - thumb_d) / 2.;
                     let travel = (f32::from(bounds.size.width) - 2. * pad - thumb_d).max(0.);
                     let base_x = f32::from(bounds.origin.x) + pad + travel * slide;
@@ -467,6 +467,7 @@ pub fn navigation_row(
 struct SliderState {
     hovered: bool,
     dragging: bool,
+    moved: bool,
 }
 
 pub fn win11_slider(
@@ -522,10 +523,10 @@ pub fn win11_slider(
             let pos = smooth_value(
                 (ElementId::from(id), "sl-pos"),
                 target_ratio,
-                if s.dragging {
+                if s.moved {
                     Duration::ZERO
                 } else {
-                    Duration::from_millis(110)
+                    Duration::from_millis(190)
                 },
                 window,
                 cx,
@@ -533,7 +534,7 @@ pub fn win11_slider(
             let core_t = smooth_value(
                 (ElementId::from(id), "sl-core"),
                 if s.hovered || s.dragging { 1. } else { 0. },
-                Duration::from_millis(110),
+                Duration::from_millis(160),
                 window,
                 cx,
             );
@@ -569,13 +570,17 @@ pub fn win11_slider(
             let drag_change = drag_change.clone();
             window.on_mouse_event(move |ev: &MouseMoveEvent, phase, _, cx| {
                 if phase.bubble() && ev.dragging() && drag_state.read(cx).dragging {
+                    drag_state.update(cx, |active, _| active.moved = true);
                     drag_change(snap(fraction(bounds, ev.position.x)), cx);
                 }
             });
             let up_state = state;
             window.on_mouse_event(move |ev: &MouseUpEvent, _, _, cx| {
                 if ev.button == MouseButton::Left && up_state.read(cx).dragging {
-                    up_state.update(cx, |active, _| active.dragging = false);
+                    up_state.update(cx, |active, _| {
+                        active.dragging = false;
+                        active.moved = false;
+                    });
                 }
             });
         },
@@ -598,7 +603,10 @@ pub fn win11_slider(
     )
     .on_mouse_down(MouseButton::Left, move |ev: &MouseDownEvent, window, cx| {
         if let Some(state) = down_drag.borrow().as_ref() {
-            state.update(cx, |active, _| active.dragging = true);
+            state.update(cx, |active, _| {
+                active.dragging = true;
+                active.moved = false;
+            });
         }
         if let Some(bounds) = slot.get() {
             down_change(snap(fraction(bounds, ev.position.x)), cx);
