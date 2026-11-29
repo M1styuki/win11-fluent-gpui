@@ -252,8 +252,8 @@ linear_gradient(
   - 弹出菜单：高受视口空间与最大 `300px`（或 `rems(21.)`）双重限制；容器采用 `.rounded(cx.theme().radius_lg).contour(Some(popover), Some(border), popup_radius).shadow_md()`；四周内边距固定 `5px`（`MENU_PADDING = 5.`），选项行高 `28px ~ 30px`、行间 `3px`、距触发器间隙 `4px ~ 7px`、选项高亮圆角必须通过 `offset_radius(popup_radius, 5.)`（约 `5.56px`）计算以保证与外框 `10px` 连续曲率严格等距。
 - **状态表与组合规则（互斥单层底色）**：
   - 触发器底色与高光同 `6.1`；可点击项数量为 `0` 时整控件 `opacity(0.45)` 且禁止展开。
-  - 展开态触发器停用 `pointer_feedback`，并在 `220ms` 内通过 `focus_ring_layer` 绘制 `1px` `cx.theme().ring` 边框；关闭时同步淡出。
-  - 弹出与收起动画：展开 **`230ms ease_out_cubic`**（附带 `max_h` 从 `28% → 100%` 高度裁切展开、触发边锚定与 `±10px` 位移）；关闭时保留 **`160ms ease_in_out_cubic`** 非阻塞淡出收拢（`0 → ∓6px` + `max_h 100% → 75%`，退场不拦截鼠标点击与调试边界，连续点击可立即开启另一菜单）。
+  - 展开态触发器停用 `pointer_feedback`，并在 `175ms` 内通过 `focus_ring_layer` 绘制 `1px` `cx.theme().ring` 边框；关闭时同步淡出。
+  - 弹出与收起动画：展开 **`185ms ease_out_cubic`**（附带 `max_h` 从 `28% → 100%` 高度裁切展开、触发边锚定与 `±10px` 位移）；关闭时保留 **`130ms ease_in_out_cubic`** 非阻塞淡出收拢（`0 → ∓6px` + `max_h 100% → 75%`，退场不拦截鼠标点击与调试边界，连续点击可立即开启另一菜单）。
   - **选项行三维状态严格分离**：
     1. **已选中（Selected）**：仅由固定在每行最右侧 `14×14px` 占位槽中的 `primary` 勾选图标表达（未选中行仍保留等宽占位，禁止导致文本跳动）。
     2. **当前指向（Hover / Active）**：鼠标 `.on_hover` 与键盘方向键共用同一个当前指向索引 `active_index`；命中该行时仅绘制**单层**连续曲率 `contour_fill(accent, option_radius)`（禁止在底色之上再叠加第二层 `pointer_feedback` 造成亮度翻倍）；非指向行挂载 `pointer_feedback(..., accent.opacity(0.65), accent, option_radius)`。
@@ -265,19 +265,19 @@ linear_gradient(
 
 - **尺寸与结构**：
   - 整体宽高严格固定为 `40×20px`（`radius = 10px`）；圆点常态直径严格固定为 **`12px`**（上下与左右初始边距 `4px`，行程 `16px`）。
-  - 禁止在悬停时改变圆点或外框尺寸；仅在左键按住未松手时允许圆点沿轨道方向轻微拉伸 `12px → 15.5px`（`130ms` 内缩锚定），松手回弹滑动。
+  - 禁止在悬停时改变圆点或外框尺寸；仅在左键按住未松手时允许圆点沿轨道方向轻微拉伸 `12px → 15.5px`（`105ms` 内缩锚定），松手回弹滑动。
 - **状态表**：
 
 | 状态 | 轨道底色 | 轨道描边 | 圆点颜色 | 圆点位移 / 形态 |
 | :--- | :--- | :--- | :--- | :--- |
 | 关闭·常态 | `transparent` | **`1.1px`** `foreground.opacity(0.62)` | `muted_foreground` | 左端 `x = pad` |
-| 关闭·悬停 | `accent`（`160ms`） | **`1.1px`** `foreground.opacity(0.80)` | `foreground.opacity(0.85)` | 左端 `x = pad` |
-| 关闭·按下 | `secondary_active`（`110ms`） | **`1.1px`** `foreground.opacity(0.80)` | `foreground.opacity(0.85)` | 左端 `x = pad`，`12→15.5px` 微拉 |
-| 开启·常态 | `primary`（`220ms`） | 同背景色 `primary` | `switch_thumb` | 右端 `x = pad + travel` |
+| 关闭·悬停 | `accent`（`130ms`） | **`1.1px`** `foreground.opacity(0.80)` | `foreground.opacity(0.85)` | 左端 `x = pad` |
+| 关闭·按下 | `secondary_active`（`90ms`） | **`1.1px`** `foreground.opacity(0.80)` | `foreground.opacity(0.85)` | 左端 `x = pad`，`12→15.5px` 微拉 |
+| 开启·常态 | `primary`（`175ms`） | 同背景色 `primary` | `switch_thumb` | 右端 `x = pad + travel` |
 | 开启·悬停 / 按下 | `primary_hover` / `primary_active` | 同当前背景色 | `switch_thumb` | 右端内缩 anchors，`12→15.5px` 微拉 |
-| 禁用 | 保持对应态样式 | 保持对应态样式 | 保持对应态样式 | 整体 `180ms` 平滑渐变至 `opacity(0.45)` |
+| 禁用 | 保持对应态样式 | 保持对应态样式 | 保持对应态样式 | 整体 `145ms` 平滑渐变至 `opacity(0.45)` |
 
-- **交互与约束**：圆点位移动画使用 `smooth_spring`；挂载 `Role::Switch`、`aria_selected(on)`、`aria_label(...)`；支持左键点击以及 `Space` / `Enter` 切换。
+- **交互与约束**：圆点位移动画使用 `smooth_switch_spring`（`220ms`，阻尼比 `0.85`）；挂载 `Role::Switch`、`aria_selected(on)`、`aria_label(...)`；支持左键点击以及 `Space` / `Enter` 切换。
 
 ### 6.4 数值步进器（`number_stepper`）
 
@@ -315,6 +315,18 @@ linear_gradient(
 - **适用范围**：仅限不可逆删除确认或复杂多步弹窗；轻量配置优先使用 `6.7` 节二级子页。
 - **视觉规范与动画**：全屏遮罩 `bg(cx.theme().overlay.opacity(alpha)).p_5()`（注意 `Hsla::opacity` 自带乘法，禁止再传 `overlay.a * alpha`）；对话框面板背景 `cx.theme().popover`、圆角 `cx.theme().radius_lg`、**无边框描边**、`.shadow_xl()`；入场时遮罩与面板同步以 **`250ms ease_out_cubic`**（遮罩 `220ms`）淡入（面板附带 `16px` 上移），退场时同步以 **`180ms`** 非阻塞轻淡出（关闭期不阻挡底层交互）。
 
+### 6.9 五类提示与反馈选型规范（Tooltip / Toast / Inline Error / Inline Alert / Modal）
+
+按交互打断程度与信息生命周期将提示严格分为五类，各自遵循 Win11 Fluent 2 视觉外观，禁止越界混用：
+
+| 提示类型 | 适用场景 | 生命周期与规范 | 禁止用法 |
+| :--- | :--- | :--- | :--- |
+| **Tooltip（悬停气泡）** | 仅用于**纯图标按钮**（`+`/`-`/关闭/返回/操作图标）、**文本被截断的单元格/标签**、**非直观参数/技术术语解释**或特殊快捷操作提示 | 鼠标悬停触发，简短明确（`1~2` 句），不阻塞操作 | **严禁冗余提示**：禁止给自带文字/状态的开关（如“已开启/已关闭”）、常规带文案按钮（如“新建”“删除”“应用”）、常规步进器、非截断下拉框（如“选择当前显示器”）或自解释控件加 Tooltip |
+| **Toast（悬浮轻提示）** | **操作结果即时反馈**（保存/应用/重置/删除/导入导出/更新检查无新版本等已完成后的一过性通知） | 底部居中悬浮（`floating_toast`），不挤占页面布局；普通/成功提示 **`3.0s`** 自动消失，错误提示 **`4.5s`** 自动消失，入场 `200ms` / 退场 `160ms` | **禁止**把“已应用/已保存/已导出/已重置”写进永久占位的页面内 `Alert` 横幅 |
+| **Inline Error（表单就地校验）** | **具体输入控件或参数校验失败**（温度超限、延迟格式非法、必填项为空、Custom Timing 参数不合法等） | 紧贴出错字段或当前表单区块下方显示，用户修正输入或恢复合法状态后立即消失 | **禁止**仅用一闪而过的 `Toast` 报错却不指明哪个输入字段有误 |
+| **Inline Alert（页面级持久横幅）** | **持续存在的系统状态、硬件限制、进行中的后台加载或需用户手动处理的可操作阻断**（如写入失败需点击“重试”、发现新版本待更新、字幕采集/硬件前置条件提示、模型加载中） | 保留在页面或卡片内固定位置，随状态解除或操作完成而消除 | **禁止**用于一次性“操作成功”结果反馈 |
+| **Modal（模态确认弹窗）** | **不可逆高风险破坏性操作**（如清空全部历史记录、删除预设、覆盖或重置关键配置）或必须立即决策的阻塞流程 | 居中模态遮罩弹出，明确说明影响并提供“确认 / 取消”操作，未决前阻断底层误触 | **禁止**对常规保存/切换或可逆微调弹模态框打断用户 |
+
 ---
 
 ## 7. 动效与滚动
@@ -325,20 +337,21 @@ linear_gradient(
 
 | 交互对象 | 入场 / 触发时长 | 退场 / 收起时长 | 缓动函数 / 位移参数 |
 | :--- | :--- | :--- | :--- |
-| 指针按下反馈 (`press`) | `110ms` | `110ms` | `ease_out_cubic` |
-| 指针悬停反馈 (`hover`) | `160ms` | `160ms` | `ease_out_cubic`（按钮 / 行 / 输入外框 / 步进器） |
-| 禁用态透明度渐变 (`enabled ↔ 0.45`) | `180ms` | `180ms` | `ease_out_cubic` |
+| 指针按下反馈 (`press`) | `110ms`（开关 `90ms`） | `110ms`（开关 `90ms`） | `ease_out_cubic` |
+| 指针悬停反馈 (`hover`) | `160ms`（开关 `130ms`） | `160ms`（开关 `130ms`） | `ease_out_cubic`（按钮 / 行 / 输入外框 / 步进器 / 开关） |
+| 禁用态透明度渐变 (`enabled ↔ 0.45`) | `180ms`（开关 `145ms`） | `180ms`（开关 `145ms`） | `ease_out_cubic` |
 | 输入框 / 步进器聚焦框 / 状态提示条 | `130ms` / `210ms` | `160ms`（提示条） | `ease_out_cubic` · 提示条 `+8px` |
-| 下拉菜单弹出与收起 | `230ms` | `160ms`（非阻塞退场） | `ease_out_cubic` 展开 `max_h(28%→100%)` + `±10px`；`ease_in_out_cubic` 收拢 `max_h(100%→75%)` + `∓6px` |
+| 悬浮轻提示 (`Toast` · `floating_toast`) | `200ms` | `160ms` | `ease_out_cubic` · 底部居中 `+10px` 上浮，常规 `3.0s` / 错误 `4.5s` 自动消失 |
+| 下拉菜单弹出与收起 | `185ms` | `130ms`（非阻塞退场） | `ease_out_cubic` 展开 `max_h(28%→100%)` + `±10px`；`ease_in_out_cubic` 收拢 `max_h(100%→75%)` + `∓6px` |
 | 滑块点击滑移 / 内芯微扩 (`5.5→6.5px`) | `190ms` / `160ms` | `190ms` / `160ms` | `ease_out_cubic`（`MouseMove` 主动拖动后 `0ms` 跟手） |
-| 下拉展开边框 / 箭头旋转 / 开关底色混合 | `220ms` / `240ms` | `220ms` | `ease_out_cubic` |
-| 开关圆点按住微拉 (`12→15.5px`) | `130ms` | `130ms` | `ease_out_cubic`（开启态向内缩 anchor） |
+| 下拉展开边框 / 箭头旋转 / 开关底色混合 | `175ms` / `190ms` / `175ms` | `110ms` / `190ms` / `175ms` | `ease_out_cubic` |
+| 开关圆点按住微拉 (`12→15.5px`) | `105ms` | `105ms` | `ease_out_cubic`（开启态向内缩 anchor） |
 | 同级页面切换 (`entrance`) | `240ms` | — | `ease_out_cubic` · `12px` 上移 |
 | 模态弹窗及遮罩 | `250ms`（遮罩 `220ms`） | `180ms`（非阻塞淡出） | `ease_out_cubic` · 遮罩 `overlay.opacity(alpha)` + `16px` 上移 |
 | 侧边栏折叠 (`148px ↔ 56px`) | `250ms` | `250ms` | `ease_out_cubic` + 导航标签透明度渐变 |
 | 条件行展开与折叠 (`expand_progress` / `reveal_row`) | `260ms` | `210ms` | `ease_out_cubic` · `max_h(max_height * t)` + `opacity(t)` + `-8px * (1 - t)` |
 | 二级子页滑入 / 滑回 (`slide_entrance` / `slide_return`) | `270ms` | `230ms` | `ease_out_cubic` · `-28px` 进 / `+24px` 回（面包屑 `260ms` `-20px`） |
-| 开关圆点 / 侧边导航胶囊 | 物理弹簧 | 物理弹簧 | `motion_tokens().spring_move`（无过冲） |
+| 开关圆点 / 侧边导航胶囊 | 物理弹簧 | 物理弹簧 | 开关 `smooth_switch_spring`（`220ms`, `0.85`）；导航 `spring_move` |
 
 ### 7.2 条件显现生命周期
 

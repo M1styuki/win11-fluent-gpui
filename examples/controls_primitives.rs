@@ -1,4 +1,4 @@
-use super::motion::{pointer_feedback, pointer_feedback_corners, smooth_spring, smooth_value};
+use super::motion::{pointer_feedback, pointer_feedback_corners, smooth_switch_spring, smooth_value};
 use super::shape::{ContinuousCorners as _, HighlightRing};
 use gpui_kit::component::{
     ActiveTheme as _,
@@ -274,25 +274,25 @@ pub fn win11_switch(
                     let hover = smooth_value(
                         (hover_id.clone(), "hover"),
                         if enabled && s.hovered { 1. } else { 0. },
-                        Duration::from_millis(160),
+                        Duration::from_millis(130),
                         window,
                         cx,
                     );
                     let press = smooth_value(
                         (press_id.clone(), "press"),
                         if enabled && s.pressed { 1. } else { 0. },
-                        Duration::from_millis(110),
+                        Duration::from_millis(90),
                         window,
                         cx,
                     );
                     let stretch = smooth_value(
                         (stretch_id.clone(), "sw-stretch"),
                         if enabled && s.pressed { 1. } else { 0. },
-                        Duration::from_millis(130),
+                        Duration::from_millis(105),
                         window,
                         cx,
                     );
-                    let slide = f32::from(smooth_spring(
+                    let slide = f32::from(smooth_switch_spring(
                         (slide_id.clone(), "sw-slide"),
                         px(if on { 100. } else { 0. }),
                         window,
@@ -301,14 +301,14 @@ pub fn win11_switch(
                     let on_mix = smooth_value(
                         (on_id.clone(), "sw-on"),
                         if on { 1. } else { 0. },
-                        Duration::from_millis(220),
+                        Duration::from_millis(175),
                         window,
                         cx,
                     );
                     let en_alpha = smooth_value(
                         (en_id.clone(), "sw-en"),
                         if enabled { 1. } else { 0.45 },
-                        Duration::from_millis(180),
+                        Duration::from_millis(145),
                         window,
                         cx,
                     );

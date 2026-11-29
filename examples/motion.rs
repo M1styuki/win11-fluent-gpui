@@ -1,5 +1,5 @@
 use gpui_kit::base::animation::ease_out_cubic;
-use gpui_kit::base::{Transition, TransitionId, spring, transition};
+use gpui_kit::base::{Spring, Transition, TransitionId, spring, transition};
 use gpui_kit::component::{ActiveTheme as _, v_flex};
 use gpui_kit::{
     Animation, AnimationExt as _, App, Div, ElementId, Entity, Hsla, InteractiveElement as _,
@@ -52,6 +52,18 @@ pub fn smooth_spring(
         window,
         cx,
     )
+}
+
+pub fn smooth_switch_spring(
+    id: impl Into<TransitionId>,
+    target: Pixels,
+    window: &mut Window,
+    cx: &mut App,
+) -> Pixels {
+    let policy = Spring::new(Duration::from_millis(220))
+        .with_damping(0.85)
+        .with_epsilon(0.1);
+    spring(id, target, policy, window, cx)
 }
 
 #[derive(Default, Clone, Copy)]

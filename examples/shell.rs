@@ -1,7 +1,7 @@
 use super::dropdown::chevron_right;
 use super::motion::{pointer_feedback, smooth_spring, smooth_value};
 use super::shape::{ContinuousCorners as _, paint_fill};
-use gpui_kit::base::animation::ease_out_cubic;
+use gpui_kit::base::animation::{ease_in_out_cubic, ease_out_cubic};
 use gpui_kit::component::{
     ActiveTheme as _, Icon, Root,
     button::{Button, ButtonCustomVariant, ButtonRounded, ButtonVariants as _},
@@ -12,7 +12,7 @@ use gpui_kit::{
     FontWeight, InteractiveElement as _, IntoElement, KeyDownEvent, ParentElement as _, Pixels,
     Render, Role, SharedString, StatefulInteractiveElement as _, Styled as _, TitlebarOptions,
     Window, WindowBackgroundAppearance, WindowBounds, WindowControlArea, WindowDecorations,
-    WindowOptions, canvas, div, point, prelude::FluentBuilder as _, px, rems, size,
+    WindowOptions, canvas, deferred, div, fill, point, prelude::FluentBuilder as _, px, rems, size,
 };
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::time::Duration;
@@ -463,4 +463,80 @@ pub fn status_banner(
         .contour(Some(cx.theme().group_box), Some(cx.theme().border), radius)
         .child(message)
         .into_any_element()
+}
+
+/// Auto-dismissing bottom-center floating Toast (`200ms` enter / `160ms` exit) for post-action feedback.
+#[derive(Clone)]
+pub struct Toast {
+    pub text: String,
+    pub is_error: bool,
+    pub seq: u64,
+    pub closing: bool,
+}
+
+pub fn floating_toast(toast: &Toast, cx: &App) -> AnyElement {
+    let radius = f32::from(cx.theme().radius_lg);
+    let dot_color = if toast.is_error {
+        cx.theme().danger
+    } else {
+        cx.theme().primary
+    };
+    let card = h_flex()
+        .relative()
+        .items_center()
+        .gap_2()
+        .px_3p5()
+        .py_2()
+        .max_w(px(440.))
+        .rounded(cx.theme().radius_lg)
+        .contour(
+            Some(cx.theme().popover),
+            Some(cx.theme().border),
+            radius,
+        )
+        .shadow_md()
+        .child(
+            canvas(
+                |_, _, _| (),
+                move |bounds, _, window, _| {
+                    window.paint_quad(fill(bounds, dot_color).corner_radii(px(4.)));
+                },
+            )
+            .size(px(8.))
+            .flex_shrink_0(),
+        )
+        .child(
+            div()
+                .min_w_0()
+                .text_sm()
+                .text_color(cx.theme().popover_foreground)
+                .child(toast.text.clone()),
+        );
+
+    let animated = if toast.closing {
+        card.with_animation(
+            SharedString::from(format!("toast-out-{}", toast.seq)),
+            Animation::new(Duration::from_millis(160)).with_easing(ease_in_out_cubic),
+            |d, t| d.opacity(1. - t).top(px(6. * t)),
+        )
+    } else {
+        card.with_animation(
+            SharedString::from(format!("toast-in-{}", toast.seq)),
+            Animation::new(Duration::from_millis(200)).with_easing(ease_out_cubic),
+            |d, t| d.opacity(t).top(px(10. * (1. - t))),
+        )
+    };
+
+    deferred(
+        div()
+            .absolute()
+            .bottom(px(20.))
+            .left_0()
+            .w_full()
+            .flex()
+            .justify_center()
+            .child(animated),
+    )
+    .with_priority(4)
+    .into_any_element()
 }
