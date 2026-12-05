@@ -1,6 +1,6 @@
 param(
     [string]$SrcDir = ".",
-    [string[]]$AllowColorFiles = @("theme.rs", "hints.rs")
+    [string[]]$AllowColorFiles = @("theme.rs")
 )
 
 $ErrorActionPreference = "Stop"

@@ -9,7 +9,7 @@ description: Normative Windows 11 Fluent 2 design specification and verified Rus
 
 ## 规范优先级（重要）
 
-在构建 Windows 10/11 桌面应用时，如本 Skill 与通用 `gpui-kit-design-guides` 或全局桌面 UI Skill（如 `desktop-ui-craft`）存在冲突（例如 Preset B `0.65px` 高光环、焦点环绘制、按钮变体、`ContinuousCorners` 连续曲率、卡片切缝无框瓦片、模态框去边框、GPUI `top`/`left`/`max_h` 立即模式属性、Win32 `show: false` + `activate_window()` 启动链），**一律以本 Skill 为准**；动效频率门禁、无障碍闭环、CLS 防抖与文案打磨已按 `v1.2` 内化吸收。
+在构建 Windows 10/11 桌面应用时，如本 Skill 与通用 `gpui-kit-design-guides` 或全局桌面 UI Skill（如 `desktop-ui-craft`）存在冲突（例如 Preset B `0.65px` 高光环、焦点环绘制、按钮变体、`ContinuousCorners` 连续曲率、卡片切缝无框瓦片、模态框去边框、GPUI `top`/`left`/`max_h` 立即模式属性、Win32 `show: false` + `activate_window()` 启动链），**一律以本 Skill 为准**；动效频率门禁、无障碍闭环、CLS 防抖与界面文案规范已按 `v1.2` 内化吸收。
 
 ## 推荐模块目录结构
 
@@ -37,11 +37,11 @@ ui/ (或 panel/)
    4) `focus_ring_layer(...)`（仅获焦/编辑/展开态触发 `1px` `cx.theme().ring`）
    5) 前景内容（文本、输入框内部无框内容、指示箭头）
 2. **禁止在圆角容器上混用非对称单边边框**：禁止 `.border_t_1()` / `.border_b_1()` 与 `.rounded(...)` 组合。
-3. **全矩形圆角与 CAD 等距偏移**：卡片分组、悬停反馈区、表头与全部按钮**禁止**使用 `.bg(...)` + `.rounded*()` 或 `paint_quad(...).corner_radii(corners)` 绘制常规圆角矩形（`.rounded*()` 仅限无 `.bg` 的 `.shadow_*()` 投影容器外框；`card_rows` 内瓦片使用 `contour_fill_corners` 且切缝 `1.5px`，`navigation_row` 悬停使用 `pointer_feedback_corners`，`gpui_kit::Button` 必须经由 `ButtonCustomVariant` 透明底色 + `ButtonRounded::None` 包装）；所有嵌套矩形圆角（下拉弹层 `5px` 内边距、步进器 `26×26` `3px` 内距等）必须使用 `offset_radius(outer, inset)` 计算等距内圆角。唯一例外是几何胶囊与圆形（开关、滑条、曲线点）。
+3. **全矩形圆角与 CAD 等距偏移**：卡片分组、悬停反馈区、表头与全部按钮**禁止**使用 `.bg(...)` + `.rounded*()` 或 `paint_quad(...).corner_radii(corners)` 绘制常规圆角矩形（`.rounded*()` 仅限无 `.bg` 的 `.shadow_*()` 投影容器外框；`card_rows` 内瓦片使用 `contour_fill_corners` 且切缝 `1.5px`，`navigation_row` 悬停使用 `pointer_feedback_corners`，`gpui_kit::Button` 必须经由 `ButtonCustomVariant` 透明底色 + `ButtonRounded::None` 包装）；所有嵌套矩形圆角（下拉弹层 `5px` 内边距、步进器 `26×26` `3px` 内距等）必须使用 `offset_radius(outer, inset)` 计算等距内圆角。唯一例外是几何胶囊与圆形（开关、滑条、圆形指示点/数据节点）。
 4. **禁止单向顶部渐隐到透明 `0.0`**：边缘高光必须保持整圈弱存在感（深色 `0.16 -> 0.08 @ 0.28`，浅色 `0.08 -> 0.14 @ 0.82`，主/危险 `0.24 -> 0.10 @ 0.28`）。
 5. **Token 隔离、连续曲率审计与测试时钟**：除 `theme.rs` 与纯静态常量提示文本外，禁止硬编码 `rgb(...)`/`rgba(...)`/`hsla(...)`；构建前必须确认无 `paint_quad(...).corner_radii(corners)` 与卡片/控件 `.bg(...) + .rounded*()` 残留；UI 过渡测试等待 `transition()` / `reveal_row` 必须使用 `window.executor().advance_clock(...)` 推进虚拟时钟，禁止使用物理 `std::thread::sleep`。
 6. **动效校准与减法门禁（v1.2）**：默认入场缓动统一使用 `ease_out_curve`（`cubic-bezier(0.23, 1.0, 0.32, 1.0)`），`smooth_spring` 采用严格零回弹阻尼 `1.0`，弹窗上移 `8px`、子页滑入/滑回 `-14px / +12px`；键盘快捷键与 `100+次/天` 高频动作不加动画，严禁“容器入场 + 子行 stagger”双重等待，且单视图仅保留一个 `primary_ring_button`。
-7. **视觉变更编译前必须先提供交互预览**：凡新建界面/组件、调整布局结构或微调视觉几何/材质参数（圆角、描边厚度、高光宽度、切缝间距、配色、嵌套偏移等），**在修改 Rust 源码并触发实际编译前，必须先生成独立的 HTML/Canvas 交互预览页**（按本规范精确三次贝塞尔公式绘制，支持深/浅 Mica 主题切换与悬停/点击交互），待用户确认后再写入代码并执行 `cargo build` / `cargo test`；仅纯逻辑改动、非视觉缺陷修复或用户明确指示跳过预览时例外。
+7. **视觉变更编译前必须先提供交互预览**：凡新建界面/组件、调整布局结构或微调视觉几何/材质参数（圆角、描边厚度、高光宽度、切缝间距、配色、嵌套偏移等），**在修改 Rust 源码并触发实际编译前，必须先生成独立的 HTML/Canvas 交互预览页**（按本规范精确三次贝塞尔公式绘制，支持深/浅 Mica 主题切换与悬停/点击交互），待用户确认后再写入代码并执行 `cargo build` / `cargo test`；纯逻辑改动、非视觉缺陷修复、仅复用既有规范原语的常规增删项，或用户明确指示跳过预览时例外。
 
 ## 自动化门禁与模板清单
 
