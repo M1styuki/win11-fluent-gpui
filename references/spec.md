@@ -112,7 +112,7 @@ gpui-kit = { version = "0.11", default-features = false, features = ["component"
 
 - 业务应用允许自定义 `primary`、`primary_hover`、`primary_active`、`slider_bar`、`progress_bar`、`ring` 为品牌主色，深浅模式必须分开校对对比度。
 - 参考主题默认在蓝系强调色下使用 `primary_foreground = #ffffff`；当自定义高明度品牌强调色（例如亮黄、浅青）时，**必须**按 WCAG AA 标准（正文对比度 `>= 4.5:1`）配套选择深色（如 `#1a1a1a`）或浅色（`#ffffff`）的 `primary_foreground` / `button_primary_foreground`，禁止强行保留不可读的白字，并保持正文（`foreground`）、辅助说明（`muted_foreground`）与禁用态（`0.45`）的清晰三档对比层级。
-- **单视图唯一主强调按钮与对比度底线**：同一视图或对话框内最多保留**一个**填充态 `primary_ring_button` 标示首要行动（其余同级操作采用中性次要按钮）；非禁用正文对比度须达 WCAG AA `>= 4.5:1`，UI 控件边界、聚焦环与图标须达 `>= 3:1`，禁止仅依赖颜色区分状态（需辅以图标、文字或下划线）。
+- **单视图唯一主强调按钮与对比度底线**：同一视图或对话框内最多保留**一个**填充态 `primary_ring_button` 标示首要行动（其余同级操作采用中性次要按钮）；非禁用正文对比度须达 WCAG AA `>= 4.5:1`，用于识别控件或状态的边界（输入框、关闭态开关边框、聚焦环与独立图标）须达 `>= 3:1`（不包含已有填充底色与 `>= 4.5:1` 文案的按钮装饰性 Preset B 微光高光环），禁止仅依赖颜色区分状态（需辅以图标、文字或下划线）。
 - 危险色固定在红系（深色 `#d13438` / `#be2b2f` / `#a52226`，浅色 `#c42b1c` / `#b02315` / `#9a1d11`），前景 `#ffffff`。
 
 ---
