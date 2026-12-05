@@ -1,4 +1,3 @@
-use gpui_kit::base::animation::ease_out_cubic;
 use gpui_kit::base::{Spring, Transition, TransitionId, spring, transition};
 use gpui_kit::component::v_flex;
 use gpui_kit::{
@@ -39,6 +38,48 @@ pub fn smooth_value(
     transition(id, target, policy, window, cx)
 }
 
+/// Strong desktop ease-out curve matching CSS `cubic-bezier(0.23, 1.0, 0.32, 1.0)`.
+pub fn ease_out_curve(t: f32) -> f32 {
+    if t <= 0. {
+        return 0.;
+    }
+    if t >= 1. {
+        return 1.;
+    }
+    const CX: f32 = 3. * 0.23;
+    const BX: f32 = 3. * (0.32 - 0.23) - CX;
+    const AX: f32 = 1. - CX - BX;
+
+    let mut lo = 0.0_f32;
+    let mut hi = 1.0_f32;
+    let mut u = t;
+    for _ in 0..8 {
+        let x = ((AX * u + BX) * u + CX) * u;
+        let err = x - t;
+        if err.abs() < 1e-5 {
+            break;
+        }
+        if err < 0. {
+            lo = u;
+        } else {
+            hi = u;
+        }
+        let dx = (3. * AX * u + 2. * BX) * u + CX;
+        if dx.abs() > 1e-6 {
+            let next = u - err / dx;
+            if next > lo && next < hi {
+                u = next;
+            } else {
+                u = 0.5 * (lo + hi);
+            }
+        } else {
+            u = 0.5 * (lo + hi);
+        }
+    }
+    let inv = 1. - u;
+    1. - inv * inv * inv
+}
+
 pub fn smooth_spring(
     id: impl Into<TransitionId>,
     target: Pixels,
@@ -46,7 +87,7 @@ pub fn smooth_spring(
     cx: &mut App,
 ) -> Pixels {
     let policy = Spring::new(Duration::from_millis(220))
-        .with_damping(0.90)
+        .with_damping(1.0)
         .with_epsilon(0.1);
     spring(id, target, policy, window, cx)
 }
@@ -180,7 +221,7 @@ pub fn entrance(id: impl Into<ElementId>, content: impl IntoElement) -> impl Int
             .child(content)
             .with_animation(
                 id,
-                Animation::new(Duration::from_millis(190)).with_easing(ease_out_cubic),
+                Animation::new(Duration::from_millis(190)).with_easing(ease_out_curve),
                 |div, t| div.opacity(t).top(px(12. * (1. - t))),
             ),
     )
@@ -199,7 +240,7 @@ pub fn slide_entrance(
             .child(content)
             .with_animation(
                 id,
-                Animation::new(Duration::from_millis(220)).with_easing(ease_out_cubic),
+                Animation::new(Duration::from_millis(220)).with_easing(ease_out_curve),
                 move |div, t| div.opacity(t).left(px(offset_x * (1. - t))),
             ),
     )
@@ -218,7 +259,7 @@ pub fn slide_return(
             .child(content)
             .with_animation(
                 id,
-                Animation::new(Duration::from_millis(180)).with_easing(ease_out_cubic),
+                Animation::new(Duration::from_millis(180)).with_easing(ease_out_curve),
                 move |div, t| div.opacity(t).left(px(offset_x * (1. - t))),
             ),
     )

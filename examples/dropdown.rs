@@ -1,7 +1,7 @@
 use super::controls_primitives::control_highlight;
-use super::motion::{pointer_feedback, smooth_value};
+use super::motion::{ease_out_curve, pointer_feedback, smooth_value};
 use super::shape::{ContinuousCorners as _, focus_ring_layer, offset_radius};
-use gpui_kit::base::animation::{ease_in_out_cubic, ease_out_cubic};
+use gpui_kit::base::animation::ease_in_out_cubic;
 use gpui_kit::component::{ActiveTheme as _, h_flex, scroll::Scrollbar, v_flex};
 use gpui_kit::{
     Anchor, Animation, AnimationExt as _, AnyElement, App, Bounds, ElementId, Hsla,
@@ -554,7 +554,7 @@ impl Dropdowns {
                                 .with_animation(
                                     SharedString::from(format!("{id}-open")),
                                     Animation::new(Duration::from_millis(130))
-                                        .with_easing(ease_out_cubic),
+                                        .with_easing(ease_out_curve),
                                     move |menu, t| {
                                         let dy = if above { 10. } else { -10. };
                                         menu.opacity(t)

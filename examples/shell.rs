@@ -1,7 +1,7 @@
 use super::dropdown::chevron_right;
-use super::motion::{pointer_feedback, smooth_spring, smooth_value};
+use super::motion::{ease_out_curve, pointer_feedback, smooth_spring, smooth_value};
 use super::shape::{ContinuousCorners as _, paint_fill};
-use gpui_kit::base::animation::{ease_in_out_cubic, ease_out_cubic};
+use gpui_kit::base::animation::ease_in_out_cubic;
 use gpui_kit::component::{
     ActiveTheme as _, Icon, Root,
     button::{Button, ButtonCustomVariant, ButtonRounded, ButtonVariants as _},
@@ -307,7 +307,7 @@ pub fn page_header(title: &'static str, extra: Option<AnyElement>, cx: &App) -> 
 }
 
 /// Drill-down breadcrumb header: keeps `parent_title` in identical coordinates (no left
-/// back arrow) and slides `> child_title` in from `-20px` over `210ms ease_out_cubic`.
+/// back arrow) and slides `> child_title` in from `-12px` over `210ms ease_out_curve`.
 pub fn subpage_breadcrumb_header(
     parent_title: &'static str,
     child_title: &'static str,
@@ -359,8 +359,8 @@ pub fn subpage_breadcrumb_header(
         )
         .with_animation(
             SharedString::from(format!("subpage-crumb-{subpage_key}")),
-            Animation::new(Duration::from_millis(210)).with_easing(ease_out_cubic),
-            |d, t| d.opacity(t).left(px(-20. * (1. - t))),
+            Animation::new(Duration::from_millis(210)).with_easing(ease_out_curve),
+            |d, t| d.opacity(t).left(px(-12. * (1. - t))),
         );
 
     v_flex()
@@ -415,7 +415,7 @@ pub fn modal_dialog(
                 .max_w(rems(24.))
                 .p_5()
                 .opacity(alpha)
-                .top(px(16. * (1. - alpha)))
+                .top(px(8. * (1. - alpha)))
                 .text_color(cx.theme().popover_foreground)
                 .rounded(cx.theme().radius_lg)
                 .contour_fill(cx.theme().popover, radius)
@@ -522,7 +522,7 @@ pub fn floating_toast(toast: &Toast, cx: &App) -> AnyElement {
     } else {
         card.with_animation(
             SharedString::from(format!("toast-in-{}", toast.seq)),
-            Animation::new(Duration::from_millis(200)).with_easing(ease_out_cubic),
+            Animation::new(Duration::from_millis(200)).with_easing(ease_out_curve),
             |d, t| d.opacity(t).top(px(10. * (1. - t))),
         )
     };
