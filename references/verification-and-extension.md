@@ -15,13 +15,14 @@
 
 ### 8.2 自动化验收门禁
 
-任何提交发布前**必须**全部通过以下五项检查（第 1、2、5 项及 `ShowWindow` 告警可运行 [scripts/audit.ps1](../scripts/audit.ps1)）：
+任何提交发布前**必须**全部通过以下六项检查（可通过 `pwsh -NoProfile -File "<skill_dir>\scripts\audit.ps1" -SrcDir <src_or_ui_dir>` 一次跑完静态门禁 1、2、3、6 及 `ShowWindow` 告警）：
 
-1. **硬编码颜色审计**：除 `theme.rs` 与纯静态常量提示文件外，全量 `.rs` 源码匹配 `\b(rgb|rgba|hsla)\s*\(` 为 **0 命中**。
-2. **连续曲率审计**：`paint_fill_corners` 内无 `paint_quad(...).corner_radii(corners)`；卡片/控件无 `.bg(...) + .rounded*()` 组合；`.rounded*(` 仅用于无 `.bg` 的 `.shadow_*()` 容器及 `ButtonRounded::None`。
-3. **代码格式**：`cargo fmt --check`（工作区为 `cargo fmt --all -- --check`）退出码 `0`。
-4. **单元与渲染测试**：`cargo test --locked` 全量通过，无跳过或放宽关键断言。
-5. **多尺寸回归**：至少覆盖标准桌面宽与 `< 680px` 收折窄宽下的控件边界及条件展开可交互测试。
+1. **硬编码颜色审计（`COLOR_LITERAL`）**：除 `theme.rs` 与纯静态常量提示文件外，全量 `.rs` 源码匹配 `\b(rgb|rgba|hsla)\s*\(` 为 **0 命中**。
+2. **连续曲率与高光审计（`QUAD_CORNERS` / `BG_WITH_ROUNDED` / `ROUNDED_SINGLE_SIDE_BORDER` / `HIGHLIGHT_FADE_TO_ZERO`）**：无 `paint_quad(...).corner_radii(corners)`；无 `.bg(...) + .rounded*(...)`；无 `.rounded*(...) + 单边边框`；无渐隐至 `opacity(0.0)` 的单向高光。
+3. **控件包装与整洁审计（`BUTTON_CUSTOM_COLOR` / `BUTTON_DEFAULT_VARIANT` / `SELECT_FIT_SELECTED` / `CONTROLS_DEAD_CODE`）**：无 `ButtonCustomVariant::color`、`Button::new` 默认填充变体（标题栏 `.ghost()` 除外）、`SelectWidth::FitSelected` 及 `controls/` 下未使用的 `#[allow(dead_code)]`。
+4. **代码格式**：`cargo fmt --check`（工作区为 `cargo fmt --all -- --check`）退出码 `0`。
+5. **单元与渲染测试**：`cargo test --locked` 全量通过，无跳过或放宽关键断言。
+6. **UI 测试阻塞睡眠与多尺寸回归（`THREAD_SLEEP_IN_UI_TEST`）**：禁止在 `VisualTestContext` / `TestAppContext` 中使用 `thread::sleep`，至少覆盖标准桌面宽与 `< 680px` 收折窄宽下的控件边界及条件展开可交互测试。
 
 ### 8.3 视觉变更编译前预览流程
 

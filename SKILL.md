@@ -1,11 +1,11 @@
 ---
 name: win11-fluent-gpui
-description: Normative Windows 11 Fluent 2 design specification and verified Rust UI primitives (DWM Mica, ContinuousCorners, HighlightRing Preset B, 3-layer paint order, modular controls/, SmoothScroll, motion tokens) for gpui-kit desktop applications. Use when designing, implementing, refactoring, or auditing Windows 10/11 desktop interfaces built with gpui-kit.
+description: Normative Windows 11 Fluent 2 design specification (`UI-SPEC-WIN11-GPUI v1.2`) and verified Rust UI primitives (DWM Mica, ContinuousCorners, HighlightRing Preset B, 5-step paint order, modular controls/, SmoothScroll, motion tokens) with static audit gate for gpui-kit desktop applications. Use when designing, implementing, refactoring, or auditing Windows 10/11 desktop interfaces built with gpui-kit.
 ---
 
 # Windows 11 Fluent 2 × GPUI Kit 工程规范
 
-完整规范索引见 [references/spec.md](references/spec.md)（文档编号 `UI-SPEC-WIN11-GPUI v1.2`），可复用原语见 [examples/](examples/)。实施或审查 UI 代码时，按需加载对应模块文档并遵守以下规则。
+规范编号 **`UI-SPEC-WIN11-GPUI v1.2`**（强制规范；用语等价 RFC 2119：**必须 / 禁止 / 应当 / 可选**；基准 `1rem = 16px`），适用 `Windows 10 (18362+) / Windows 11 x64` 与 `gpui-kit 0.11.0`，可复用原语见 [examples/](examples/)。实施或审查 UI 代码时，按需加载对应模块文档并遵守以下规则。
 
 ## 规范优先级
 
@@ -63,8 +63,8 @@ ui/ (或 panel/)
 
 ## 自动化静态审计
 
-```powershell
-powershell -ExecutionPolicy Bypass -File "<skill_dir>\scripts\audit.ps1" -SrcDir <src_or_ui_dir>
+```pwsh
+pwsh -NoProfile -File "<skill_dir>\scripts\audit.ps1" -SrcDir <src_or_ui_dir>
 ```
 
-通过时输出 `WIN11_GPUI_AUDIT_OK` 且退出码为 `0`。
+通过时输出 `WIN11_GPUI_AUDIT_OK` 且退出码为 `0`（覆盖 10 项静态门禁与 `ShowWindow` 告警）。
